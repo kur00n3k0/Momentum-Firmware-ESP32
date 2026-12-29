@@ -1,0 +1,9 @@
+menu "Furi"
+
+    config FURI_DEBUG
+        bool "Debug build of Momentum code"
+        default y
+        help
+            Defines FURI_DEBUG, which enables furi_assert. Otherwise FURI_NDEBUG is defined.
+
+endmenu

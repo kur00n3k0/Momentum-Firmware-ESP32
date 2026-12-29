@@ -113,6 +113,7 @@ static const BadUsbHidApi hid_api_usb = {
     .get_led_state = hid_usb_get_led_state,
 };
 
+#ifndef FURI_PORT_TEMBED /* no Bluetooth yet */
 typedef struct {
     Bt* bt;
     FuriHalBleProfileBase* profile;
@@ -291,16 +292,23 @@ static const BadUsbHidApi hid_api_ble = {
     .release_all = hid_ble_release_all,
     .get_led_state = hid_ble_get_led_state,
 };
+#endif
 
 const BadUsbHidApi* bad_usb_hid_get_interface(BadUsbHidInterface interface) {
+#ifdef FURI_PORT_TEMBED
+    UNUSED(interface);
+    return &hid_api_usb;
+#else
     if(interface == BadUsbHidInterfaceUsb) {
         return &hid_api_usb;
     } else {
         return &hid_api_ble;
     }
+#endif
 }
 
 void bad_usb_hid_ble_remove_pairing(void) {
+#ifndef FURI_PORT_TEMBED
     Bt* bt = furi_record_open(RECORD_BT);
     bt_disconnect(bt);
 
@@ -318,4 +326,5 @@ void bad_usb_hid_ble_remove_pairing(void) {
 
     furi_check(bt_profile_restore_default(bt));
     furi_record_close(RECORD_BT);
+#endif
 }

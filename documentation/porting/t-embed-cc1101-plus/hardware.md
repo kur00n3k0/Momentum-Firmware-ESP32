@@ -88,7 +88,7 @@ The single shared SPI bus is the defining board constraint. The display, SD card
 | USB D+ | 20 | Native ESP32-S3 USB |
 | Power enable | 15 | `PWR_EN`; switches the 3.3 V rail that feeds CC1101 and WS2812 |
 | User/back button | 6 | Active low; also deep-sleep wake source |
-| Battery voltage sense | 4 | **VERIFY:** conflicts with encoder A; the BQ27220 gauge is authoritative |
+| Battery voltage sense | 4 | Not present: measured, the pin only carries encoder A. Use the BQ27220 gauge |
 
 ### 4.2 Display (ST7789V)
 
@@ -100,7 +100,7 @@ The single shared SPI bus is the defining board constraint. The display, SD card
 | MOSI | 9 | Shared SPI |
 | MISO | 10 | Shared SPI; usually not needed for write-only panel |
 | Backlight | 21 | PWM; schematic names the driver `AW9364` / net `BL_EN` |
-| Reset | 40 | **VERIFY:** schematic net `LCD_RES → IO40`; LilyGo software setup uses `-1`; GPIO40 is also speaker LRCLK |
+| Reset | 40 | Not usable: the schematic says `LCD_RES → IO40`, but the panel ignores GPIO40 (measured). Use the software reset; GPIO40 is the speaker LRCLK |
 | Resolution | 170 × 320 | Portrait native; rotate 90° for the 320 × 170 landscape UI |
 
 Panel controller is ST7789V (some sources say ST7789; the init sequence is compatible). The panel is write-only in practice; MISO is shared with other devices.
@@ -133,8 +133,8 @@ The switch selects a matching network; it does not change the CC1101's synthesiz
 
 | Signal | GPIO | Notes |
 | --- | --- | --- |
-| CS | 44 | Shares the Grove UART TX pin |
-| CE | 43 | Shares the Grove UART RX pin |
+| CS | 44 | Shares the Grove UART RX pin |
+| CE | 43 | Shares the Grove UART TX pin |
 | SCK / MOSI / MISO | 11 / 9 / 10 | Shared SPI |
 | IRQ | not connected | Poll the status register |
 | Supply | VCC3V3 | Gated by `PWR_EN` |
@@ -168,7 +168,7 @@ The PN532 is a high-level NFC controller with its own firmware. It is not regist
 
 | Signal | GPIO | Notes |
 | --- | --- | --- |
-| Encoder A | 4 | **VERIFY:** product page lists battery voltage detect on IO4 |
+| Encoder A | 4 | Measured: 2 edges per detent, external pull-up, no battery divider (the product page lists one) |
 | Encoder B | 5 | |
 | Encoder push | 0 | Also the ESP32 BOOT strapping pin; do not hold at reset |
 | User/back button | 6 | Active low; deep-sleep wake |
@@ -212,7 +212,7 @@ The MAX98357A does not require MCLK. Bruce's board file lists an `mclk` of 39 in
 | --- | --- | --- |
 | BQ25896 charger | I²C 0x6B | Same chip family as Flipper Zero |
 | BQ27220 fuel gauge | I²C 0x55 | Same chip family as Flipper Zero |
-| Battery | 3.7 V, 1300 mAh | Vendor charge limit 600 mA |
+| Battery | 3.7 V, 1300 mAh | Vendor charge limit 600 mA. The charger keeps the limit set by the previous firmware, 1280 mA on the test board: set it at every start |
 | `PWR_EN` | GPIO15 | Gates 3.3 V to CC1101 and WS2812 |
 | Deep-sleep wake | GPIO6, active low | Bruce uses `esp_sleep_enable_ext0_wakeup(GPIO_NUM_6, LOW)` |
 | PMIC shutdown | BQ25896 | Bruce's `hal_pmic_shutdown()` |
@@ -300,8 +300,8 @@ Momentum's power service also supports "insomnia" (prevent sleep), charge suppre
 - ISO/IEC 14443A and 14443B, FeliCa, and NFC-DEP (ISO18092) depending on firmware.
 - No ISO15693 (vicinity) support.
 - No 125 kHz LF support.
-- Mifare Classic authentication and read/write are possible through PN532 commands, but raw nonce collection for attacks such as mfkey32 may not be exposed.
-- Card emulation is limited to PN532 target mode; arbitrary UID/frame control is not equivalent to the ST25R3916.
+- Mifare Classic authentication and read/write are possible through PN532 commands, but raw nonce collection for attacks such as mfkey32 may not be exposed. Measured: the raw exchange works and exposes nonces when reading. Nonces from a reader are impossible.
+- Card emulation is limited to PN532 target mode; arbitrary UID/frame control is not equivalent to the ST25R3916. Measured: UID `08 xx xx xx`, whole bytes with correct parity only.
 - I²C host protocol adds latency; do not expect the same timing margins as the Flipper's SPI NFC front end.
 
 ### 7.4 Wi-Fi / BLE
@@ -320,10 +320,10 @@ Momentum's power service also supports "insomnia" (prevent sleep), charge suppre
 
 - Native panel is 170 × 320 portrait; use landscape 320 × 170 by rotating 90°.
 - Momentum's UI is a 128 × 64 1-bit framebuffer. It cannot use the panel's full resolution without a redesign.
-- The pragmatic approach is integer 2× scaling: 256 × 128, centred with 32 px left/right and 21 px top/bottom margins. This is pixel-exact and keeps all existing apps working.
-- A 2.5× scale exactly fills 320 × 160 horizontally, but requires alternating 2/3-pixel replication and looks uneven. Offer it as an option, not the default.
+- The port shows it at 2.5×: 320 × 160, the full width, with 5 px above and below. Integer 2× scaling (256 × 128) was tried first and leaves a wide dark frame that looks bad on the real device.
+- Two canvas pixels become five panel pixels. The middle one is dark when any of its neighbours is, so all thin lines are 3 px wide. Mixed colours for the middle pixel looked blurred on the panel.
 - Colour mapping: `ColorWhite` and `ColorBlack` become theme foreground/background colours; `ColorXOR` remains a 1-bit inversion. Icons are 1-bit masks and render cleanly.
-- The margins can later host device chrome (clock, battery, input hints) without changing the app canvas.
+- The 5 px margins are lit in the background colour. They are too small for a clock or input hints.
 - The panel has no touch. All interaction is the encoder and the back button.
 - The backlight is PWM on GPIO21; use LEDC. Panel sleep commands `0x10`/`0x11` are supported by ST7789.
 
@@ -361,7 +361,9 @@ Momentum's power service also supports "insomnia" (prevent sleep), charge suppre
 
 ## 11. Hardware verification checklist
 
-Run these before writing the BSP; each can invalidate a design assumption.
+Run these before writing the BSP; each can invalidate a design assumption. The P0 checks were run on
+2026-12-29. Open are the antenna switch (4) and the current measurements (7, 8). Results, the `hwdiag`
+firmware and the procedure are in [`ports/t-embed-cc1101-plus/docs/bringup.md`](../../../ports/t-embed-cc1101-plus/docs/bringup.md).
 
 ### P0 — blocks bring-up
 
@@ -394,4 +396,4 @@ Run these before writing the BSP; each can invalidate a design assumption.
 3. Reuse the **CC1101 protocol stack**; replace only the device backend.
 4. Reuse the **BQ25896/BQ27220 drivers**; replace the battery profile and the I²C locking.
 5. Do not promise **NFC parity, LF RFID, iButton, vibration, or FAPs** in the first release.
-6. Verify GPIO40 and GPIO4 on real hardware before committing to a board support package.
+6. GPIO40 belongs to the speaker and GPIO4 to the encoder; both suspected conflicts were ruled out on real hardware.

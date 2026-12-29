@@ -1,0 +1,2 @@
+# Overlay: do not write to the microSD card, keep changes in RAM
+CONFIG_TEMBED_SD_OVERLAY=y

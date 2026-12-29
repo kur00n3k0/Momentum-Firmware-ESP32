@@ -34,6 +34,21 @@ extern "C" {
 #define __FURI_CHECK_MESSAGE_FLAG  __FILE__
 #endif
 
+#ifdef __XTENSA__
+
+/* No r12 trick here: registers are captured by the ESP-IDF panic handler */
+
+/** Crash system */
+FURI_NORETURN void __furi_crash_implementation(const void* message);
+
+/** Halt system */
+FURI_NORETURN void __furi_halt_implementation(const void* message);
+
+#define __furi_crash(message) __furi_crash_implementation((const void*)(message))
+#define __furi_halt(message)  __furi_halt_implementation((const void*)(message))
+
+#else
+
 /** Crash system */
 FURI_NORETURN void __furi_crash_implementation(void);
 
@@ -48,12 +63,6 @@ FURI_NORETURN void __furi_halt_implementation(void);
         __furi_crash_implementation();                        \
     } while(0)
 
-/** Crash system
- *
- * @param      ... optional  message (const char*)
- */
-#define furi_crash(...) M_APPLY(__furi_crash, M_IF_EMPTY(__VA_ARGS__)((NULL), (__VA_ARGS__)))
-
 /** Halt system with message. */
 #define __furi_halt(message)                                  \
     do {                                                      \
@@ -61,6 +70,14 @@ FURI_NORETURN void __furi_halt_implementation(void);
         asm volatile("sukima%=:" : : "r"(r12));               \
         __furi_halt_implementation();                         \
     } while(0)
+
+#endif
+
+/** Crash system
+ *
+ * @param      ... optional  message (const char*)
+ */
+#define furi_crash(...) M_APPLY(__furi_crash, M_IF_EMPTY(__VA_ARGS__)((NULL), (__VA_ARGS__)))
 
 /** Halt system
  *
@@ -108,11 +125,17 @@ FURI_NORETURN void __furi_halt_implementation(void);
 #define furi_assert(...) \
     M_APPLY(__furi_assert, M_DEFAULT_ARGS(2, (__FURI_ASSERT_MESSAGE_FLAG), __VA_ARGS__))
 
-#define furi_break(__e)             \
-    do {                            \
-        if(!(__e)) {                \
-            asm volatile("bkpt 0"); \
-        }                           \
+#ifdef __XTENSA__
+#define __FURI_BREAKPOINT "break 1, 15"
+#else
+#define __FURI_BREAKPOINT "bkpt 0"
+#endif
+
+#define furi_break(__e)                      \
+    do {                                     \
+        if(!(__e)) {                         \
+            asm volatile(__FURI_BREAKPOINT); \
+        }                                    \
     } while(0)
 
 #ifdef __cplusplus

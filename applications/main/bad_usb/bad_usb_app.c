@@ -63,6 +63,9 @@ static void bad_usb_load_settings(BadUsbApp* app) {
                 flipper_format_rewind(fff);
             }
             app->interface = temp_uint;
+#ifdef FURI_PORT_TEMBED /* no Bluetooth yet */
+            app->interface = BadUsbHidInterfaceUsb;
+#endif
 
             if(!flipper_format_read_bool(fff, "ble_bonding", &hid_cfg->ble.bonding, 1)) {
                 hid_cfg->ble.bonding = true;

@@ -1,6 +1,9 @@
 #include "dialog_ex.h"
 #include <gui/elements.h>
 #include <furi.h>
+#ifdef FURI_PORT_TEMBED
+#include "button_select_i.h"
+#endif
 
 struct DialogEx {
     View* view;
@@ -31,7 +34,18 @@ typedef struct {
     FuriString* left_text;
     FuriString* center_text;
     FuriString* right_text;
+#ifdef FURI_PORT_TEMBED
+    ButtonSelect selected;
+#endif
 } DialogExModel;
+
+#ifdef FURI_PORT_TEMBED
+static void dialog_ex_get_buttons(const DialogExModel* model, bool* present) {
+    present[ButtonSelectLeft] = furi_string_size(model->left_text);
+    present[ButtonSelectCenter] = furi_string_size(model->center_text);
+    present[ButtonSelectRight] = furi_string_size(model->right_text);
+}
+#endif
 
 static void dialog_ex_view_draw_callback(Canvas* canvas, void* _model) {
     DialogExModel* model = _model;
@@ -79,6 +93,18 @@ static void dialog_ex_view_draw_callback(Canvas* canvas, void* _model) {
     if(furi_string_size(model->right_text)) {
         elements_button_right(canvas, furi_string_get_cstr(model->right_text));
     }
+
+#ifdef FURI_PORT_TEMBED
+    const FuriString* texts[] = {model->left_text, model->center_text, model->right_text};
+    bool present[ButtonSelectCount];
+    dialog_ex_get_buttons(model, present);
+    const ButtonSelect selected = button_select_get(present, model->selected);
+    for(size_t i = 0; i < ButtonSelectCount; i++) {
+        if(present[i] && i != selected) {
+            button_select_draw_unselected(canvas, i, furi_string_get_cstr(texts[i]));
+        }
+    }
+#endif
 }
 
 static bool dialog_ex_view_input_callback(InputEvent* event, void* context) {
@@ -87,6 +113,22 @@ static bool dialog_ex_view_input_callback(InputEvent* event, void* context) {
     bool left_text_present = false;
     bool center_text_present = false;
     bool right_text_present = false;
+
+#ifdef FURI_PORT_TEMBED
+    bool selected = false;
+    InputEvent button_event = *event;
+    event = &button_event;
+    with_view_model(
+        dialog_ex->view,
+        DialogExModel * model,
+        {
+            bool present[ButtonSelectCount];
+            dialog_ex_get_buttons(model, present);
+            selected = button_select_input(present, &model->selected, event);
+        },
+        selected);
+    if(selected) return true;
+#endif
 
     with_view_model(
         dialog_ex->view,
@@ -154,6 +196,9 @@ DialogEx* dialog_ex_alloc(void) {
         DialogExModel * model,
         {
             model->header.text = furi_string_alloc();
+#ifdef FURI_PORT_TEMBED
+            model->selected = ButtonSelectCount;
+#endif
             model->header.x = 0;
             model->header.y = 0;
             model->header.horizontal = AlignLeft;
@@ -305,6 +350,9 @@ void dialog_ex_reset(DialogEx* dialog_ex) {
             furi_string_reset(model->left_text);
             furi_string_reset(model->center_text);
             furi_string_reset(model->right_text);
+#ifdef FURI_PORT_TEMBED
+            model->selected = ButtonSelectCount;
+#endif
         },
         true);
     dialog_ex->context = NULL;

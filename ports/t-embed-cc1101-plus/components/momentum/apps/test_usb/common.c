@@ -1,0 +1,1 @@
+#include "../../../../../../applications/debug/unit_tests/tests/common/common.c"

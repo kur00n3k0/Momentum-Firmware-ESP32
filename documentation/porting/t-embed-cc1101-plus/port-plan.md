@@ -1,6 +1,6 @@
 # Port plan — Momentum on the T-Embed CC1101 Plus
 
-**Status:** design proposal. No port code exists yet.
+**Status:** phases 0 to 6 are implemented. Where the code differs from this plan, `ports/t-embed-cc1101-plus/docs/decisions.md` is right.
 **Companion documents:** [`README.md`](README.md), [`hardware.md`](hardware.md), [`bruce-case-study.md`](bruce-case-study.md).
 
 ## 1. Goals, non-goals, and success criteria
@@ -236,7 +236,7 @@ There is no DFU/update/recovery branch; ESP-IDF's bootloader and OTA replace the
 ### 5.3 Scheduler and priority mapping
 
 - ESP-IDF runs the scheduler before `app_main`. Create Furi threads with `xTaskCreatePinnedToCore`.
-- Pin GUI/services to core 1 initially; leave core 0 for Wi-Fi/BLE if those are enabled later. A single-core pinning policy avoids surprises.
+- Superseded: the port runs on a single core (`CONFIG_FREERTOS_UNICORE`), pinning is not enough. See decision 3 in [`decisions.md`](../../../ports/t-embed-cc1101-plus/docs/decisions.md).
 - Furi priorities are small integers (`Idle`, `Low`, `Normal`, `High`, `Init`, `Isr`). Map them to IDF priorities around `tskIDLE_PRIORITY+1..+5`. Do not exceed `configMAX_PRIORITIES`.
 - Furi's `furi_thread_join` spins on state; with IDF's scheduler this works, but avoid joining service threads.
 - Watchdogs: either feed the task watchdog from a Furi housekeeping timer or disable it for Furi threads. Decide early; a watchdog reset during a long Sub-GHz capture looks like a crash.
@@ -325,25 +325,23 @@ Panel: 320 × 170 landscape (170 × 320 native, rotated 90°).
 
 | Scale | Content size | Margins | Quality | Recommendation |
 | --- | --- | --- | --- | --- |
-| 2× | 256 × 128 | 32 px left/right, 21 px top/bottom | Pixel-exact, crisp | **Default** |
-| 2.5× | 320 × 160 | 0 px left/right, 5 px top/bottom | Alternating 2/3-pixel replication; uneven | Optional |
+| 2× | 256 × 128 | 32 px left/right, 21 px top/bottom | Pixel-exact, crisp | Rejected after a test on the device: the picture is too small |
+| 2.5× | 320 × 160 | 0 px left/right, 5 px top/bottom | Crisp with the rule below | **Used** |
 
-Conversion for 2×:
+Conversion for 2.5×, two source pixels `a b` become five output pixels in both directions:
 
 ```
-for each source row y in 0..63:
-  for each source column x in 0..127:
-    bit = buffer[(y/8)*128 + x] >> (y & 7) & 1
-    colour = bit ? theme_fg : theme_bg
-    write colour to output pixels (2x, 2y), (2x+1, 2y),
-                         (2x, 2y+1), (2x+1, 2y+1)
+a a (a|b) b b
 ```
+
+The middle pixel is set when any source pixel next to it is. A line of one source pixel is then 3 output
+pixels wide wherever it is; repeating pixels alternately 2 and 3 times would make lines uneven. Mixing
+the colours for the middle pixel was tried as well and looks blurred.
 
 Practical implementation:
 
-- Build one 320-pixel RGB565 line at a time in a DMA-capable internal buffer (640 bytes).
-- For 2×, only 128 source pixels per row produce 256 output pixels; fill 32 px margins on each side.
-- Call `esp_lcd_panel_draw_bitmap()` per line or per band (e.g., 16 lines) to limit buffer size.
+- One row of tiles (8 source lines) becomes a band of 320 × 20 pixels in a DMA-capable internal buffer (12.8 KB).
+- Bands that have not changed are not sent.
 - A full 320×170 RGB565 frame is 108.8 KB; it can live in PSRAM, but the DMA transfer buffer must be internal RAM. Banded conversion is simpler and avoids PSRAM/cache issues.
 - At 30 fps this is ~3.3 MB/s, comfortably below 80 MHz SPI (~10 MB/s), but the shared bus means the SD card and CC1101 also need time. Budget for 20–30 fps UI.
 
@@ -353,17 +351,17 @@ Colour:
 - `ColorBlack` → dark theme colour (e.g., #101418).
 - `ColorXOR` is resolved by u8g2 into buffer bits before conversion; no special case.
 - Icons are 1-bit masks; transparent pixels are simply background-coloured.
-- The 2× margins can be black, or later a device chrome (battery, clock, hints).
+- The margins above and below are lit in the background colour, like on a monochrome LCD.
 - A theme file can map the two colours and an accent; do not attempt per-app colour without a design pass.
 
 Panel init:
 
 - Use `esp_lcd_new_panel_st7789` or a custom init sequence matching the 1.9-inch 170×320 panel.
 - Set `RGB` vs `BGR` order and inversion based on hardware **VERIFY**.
-- Rotation 90° via MADCTL; offset 0,0 for 170×320 panels (some 172×320 panels need an x offset).
+- Rotation 90° via MADCTL; offset 35 in the short direction (measured).
 - Backlight on GPIO21 via LEDC, gamma-corrected.
 - Panel sleep commands `0x10`/`0x11` for `furi_hal_display_set_power`.
-- If GPIO40 is confirmed as panel reset, toggle it only during init and never during audio; see the conflict in [`hardware.md`](hardware.md).
+- Use the software reset. GPIO40 is not the panel reset (measured), it belongs to the speaker.
 
 ### 7.4 Performance and tearing
 
@@ -431,7 +429,7 @@ Start with A; it is small and keeps the existing input behavior for the two real
 - Debounce: 1–5 ms; select guard ~200 ms after rotation (Bruce uses 200 ms) to avoid accidental OK while turning.
 - GPIO0 is a strapping pin. Do not drive it low during reset; only read it after boot.
 - Back+rotate combos must not emit Back. Hold Back for a few milliseconds before treating rotation as Left/Right; if rotation starts first, treat Back as a normal Back press.
-- Text input is the hardest case. Document the modifier in the UI; consider a persistent hint in the 2× margin (e.g., "Back+rotate = ←→").
+- Text input is the hardest case. Document the modifier in the UI.
 - Add a CLI/input test screen or log to verify every mapping before app testing.
 
 ## 9. Storage and bus management
@@ -637,7 +635,7 @@ A `furi_hal_nfc` shim can cover a subset, but the existing Momentum NFC app (sce
   - digital volume;
   - no blocking in `start`.
 - Or use the ESP-IDF I²S STD TX driver with a periodic DMA buffer filled from a tone generator task.
-- Verify the GPIO40 conflict with LCD reset before enabling audio.
+- GPIO40 does not conflict with the display (measured).
 
 ### 15.2 LEDs
 
@@ -699,7 +697,7 @@ A `furi_hal_nfc` shim can cover a subset, but the existing Momentum NFC app (sce
 ### 17.3 Menu and UX
 
 - Hide unsupported apps from the main menu and settings rather than showing broken entries.
-- Momentum's main-menu style settings (list, Wii, DSi, PS4, vertical, C64, compact, MNTM, cover flow) should work at 2×; test each with the encoder.
+- Momentum's main-menu style settings (list, Wii, DSi, PS4, vertical, C64, compact, MNTM, cover flow) should work at 2.5×; test each with the encoder.
 - Desktop keybind settings assume five keys. Map encoder/Back and expose only meaningful bindings.
 - Add a "Controls" help screen explaining rotate, press, Back, and Back+rotate.
 - Keep the status bar's battery/charging indicators accurate for 1300 mAh.
@@ -749,6 +747,10 @@ Recommendation: internal apps only for v1; revisit FAPs after the core and NFC/B
 
 ## 21. Phased execution plan
 
+Progress is tracked in [`bringup.md`](../../../ports/t-embed-cc1101-plus/docs/bringup.md), decisions in [`decisions.md`](../../../ports/t-embed-cc1101-plus/docs/decisions.md).
+
+The first version of this plan missed an existing port of the Flipper firmware to this board, [Sor3nt/Flipper-Zero-ESP32-Port](https://github.com/Sor3nt/Flipper-Zero-ESP32-Port). It proves that the approach works and that native external apps are possible (section 18). It has no top-level license, so it is a source of facts, not of code.
+
 Durations assume one experienced engineer full time. Each phase has an exit gate; do not start the next phase until the gate passes.
 
 ### Phase 0 — Hardware validation and decisions (1–2 weeks)
@@ -789,6 +791,8 @@ Durations assume one experienced engineer full time. Each phase has an exit gate
 - Backlight and LED ring basics.
 - `canvas_init`/`canvas_commit` refactor.
 
+**Status:** done 2026-12-29, see `ports/t-embed-cc1101-plus/docs/bringup.md`.
+
 **Exit gate:** the desktop renders, menus navigate with the encoder, SD files browse, battery shows correct values, and the display sleeps/wakes.
 
 ### Phase 3 — Services and core apps (3–5 weeks)
@@ -801,6 +805,8 @@ Durations assume one experienced engineer full time. Each phase has an exit gate
 - Settings persistence and migration paths.
 - Hide unsupported apps.
 
+**Status:** done 2026-12-29, except the 24-hour soak.
+
 **Exit gate:** a usable Momentum desktop with menus, archive, settings, and asset packs; 24-hour soak with app launches.
 
 ### Phase 4 — Sub-GHz (4–6 weeks)
@@ -812,6 +818,8 @@ Durations assume one experienced engineer full time. Each phase has an exit gate
 - Enable the Sub-GHz app and its CLI.
 - Compare RX/TX with Flipper and known remotes; test hopping and scanning.
 
+**Status:** implemented 2026-12-29. A car key was captured raw, replayed, and the car reacted (2026-12-29). The antenna switch was not characterised separately, see `ports/t-embed-cc1101-plus/docs/bringup.md`.
+
 **Exit gate:** 315/433/868/915 MHz receive and transmit work; captures match; no bus deadlocks.
 
 ### Phase 5 — IR and USB (3–4 weeks)
@@ -821,6 +829,8 @@ Durations assume one experienced engineer full time. Each phase has an exit gate
 - RMT IR TX/RX; port `furi_hal_infrared`; enable the IR app.
 - TinyUSB CDC and HID; enable BadUSB; U2F if feasible.
 - CLI and RPC over CDC.
+
+**Status:** implemented 2026-12-29, without TinyUSB and U2F. Infrared replayed a Samsung TV remote. Windows is open, see `ports/t-embed-cc1101-plus/docs/bringup.md`.
 
 **Exit gate:** record/replay a known remote; BadUSB types a script; CLI/RPC work on Linux and Windows.
 
@@ -833,6 +843,8 @@ Durations assume one experienced engineer full time. Each phase has an exit gate
 - `.nfc` file integration; basic emulation.
 - Feature-gate unsupported scenes; document limits.
 - Test with real cards.
+
+**Status:** implemented 2026-12-29. Writing to cards is open, see `ports/t-embed-cc1101-plus/docs/bringup.md`.
 
 **Exit gate:** read/write/emulate the documented subset; no I²C lockups; power service remains responsive.
 
@@ -951,7 +963,7 @@ Momentum's on-device `unit_tests` app can be adapted for the port; pure librarie
 | Furi/ESP-IDF scheduler integration causes subtle breakage | Medium | High | Patch narrowly; smoke-test threads/queues/timers early; keep a scheduler design note |
 | Shared SPI bus causes SD/display/radio corruption | High | High | Bus manager, CS parking, mutex, logic-analyzer tests, conservative clocks |
 | Encoder UX cannot express Left/Right comfortably | High | Medium | Modifier mapping, axis toggle, controls help; user testing |
-| GPIO40 LCD reset / LRCLK conflict | Medium | High | Hardware verification first; boot-only reset or audio redesign |
+| GPIO40 LCD reset / LRCLK conflict | Ruled out | None | Measured: the panel ignores GPIO40 |
 | Gauge/charger profile mismatch damages battery or reports wrong charge | Medium | High | Do not write Flipper profile; measure charge current; use vendor values |
 | FAP loader effort balloons | High | Medium | Internal apps first; defer FAPs |
 | BLE rewrite slips | High | Medium | Defer; treat as separate milestone |
@@ -966,7 +978,7 @@ Momentum's on-device `unit_tests` app can be adapted for the port; pure librarie
 
 1. **Product identity:** name and version of the port (e.g., "Momentum for T-Embed"), and whether it is an official downstream target.
 2. **Build path:** pure IDF (A) then fbt wrapper (B), or invest in native fbt (C).
-3. **UI scale:** 2× (crisp, margins) or 2.5× (full width, uneven pixels); theme colours.
+3. **UI scale:** decided, 2.5× (see 7.3). Open: theme colours.
 4. **Input mapping:** Back+rotate vs axis toggle; how to expose Left/Right in text input.
 5. **NFC scope:** none, PN532 subset, or external ST25R3916.
 6. **BLE scope:** defer, or include NimBLE in the first release.
@@ -1029,7 +1041,7 @@ This order is deliberate: each step unlocks the next, and the GUI becomes a test
 | Subsystem | Done when |
 | --- | --- |
 | Furi | Threads, queues, event loop, timers, records, heap, logs stable for 1 hour |
-| Display | Desktop and all module screens render at 2× with correct colours and no tearing during normal use |
+| Display | Desktop and all module screens render at 2.5× with correct colours and no tearing during normal use |
 | Input | Every key is reachable; encoder detents map one-to-one; no accidental OK while rotating |
 | Storage | Mount, browse, read/write, remove/reinsert, and survive full card |
 | Power | Correct percentage/charging; charge ≤600 mA; sleep/wake; deep-sleep current measured |

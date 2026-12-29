@@ -1,0 +1,7 @@
+App(
+    appid="test_loopback_ir",
+    sources=["*.c"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="get_api",
+    requires=["unit_tests"],
+)

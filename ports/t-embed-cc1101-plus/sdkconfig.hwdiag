@@ -1,0 +1,2 @@
+# Overlay: hardware diagnostics instead of the smoke test
+CONFIG_TEMBED_APP_HWDIAG=y

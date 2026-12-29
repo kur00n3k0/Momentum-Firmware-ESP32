@@ -21,6 +21,12 @@ All URLs were accessed on 2026-12-29. Repository commit IDs are recorded so the 
 | Probots listing | https://probots.co.in/lilygo-t-embed-cc1101-plus-esp32-s3-development-board.html | Dimensions and retailer specs (page returned 403 to automated fetch; used via search extraction) |
 | Manuals.plus listing | https://manuals.plus/asin/B0FMFD54K3.pdf | Manual search result; PDF endpoint returned an HTML block page |
 
+### Existing Flipper firmware port
+
+| Source | URL | What it was used for |
+| --- | --- | --- |
+| Sor3nt/Flipper-Zero-ESP32-Port | https://github.com/Sor3nt/Flipper-Zero-ESP32-Port | Linked from the LilyGo README. Commit `e6ec119`, archived 2026-11-23. Pin map cross-check, feasibility. It assigns GPIO40 to both the LCD reset and the speaker word clock. No top-level license; no code used. Its README warns about a third-party build with malware |
+
 ### Product-page data caveat
 
 The live product page was rate-limited (HTTP 429). The following values come from the search-engine extraction of that page and are consistent with the official wiki/repo, but should be re-checked before publication:
@@ -152,8 +158,8 @@ sed -n '600,615p' applications/services/storage/storage_processing.c
 | Plus adds nRF24L01 | High | LilyGo product page extraction, OpenELAB, Bruce comments |
 | BQ25896/BQ27220 at 0x6B/0x55 | High | LilyGo README/pin map, Bruce board file |
 | 1300 mAh, 600 mA charge limit | High | LilyGo wiki/OpenELAB/Bruce constant |
-| GPIO40 = LCD reset and speaker LRCLK | Medium | Schematic net names and LilyGo wiki warning; needs hardware verification |
-| GPIO4 = encoder A and battery sense | Medium | Pin map vs product-page extraction; needs verification |
+| GPIO40 = speaker LRCLK only, not LCD reset | High | Measured on the board, contradicts the schematic net name and the LilyGo wiki warning |
+| GPIO4 = encoder A only, no battery sense | High | Measured on the board, contradicts the product page |
 | 170×320 panel, ST7789V | High | LilyGo wiki/README and multiple sources |
 | No touch, no LF RFID, no iButton, no LoRa | High | LilyGo wiki/OpenELAB/README |
 | PN532 lacks ISO15693 | High | PN532 datasheet/spec |
@@ -175,4 +181,4 @@ Pinned revisions:
 - LilyGo: `702c292fe0cacee9d7938befa270f9813f1ef38b`
 - Bruce: `2b6ba4d490bfcf94ce2574c6154537dbd5838c3d`
 
-The Momentum tree used for this analysis is the working copy at `/home/peter/プロジェクト/Momentum-Firmware` (no git metadata in this snapshot). Re-check line numbers against the current upstream before relying on them.
+The Momentum tree used for this analysis is the working copy at `the root of this repository` (no git metadata in this snapshot). Re-check line numbers against the current upstream before relying on them.

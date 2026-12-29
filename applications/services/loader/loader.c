@@ -12,6 +12,10 @@
 
 #include <momentum/asset_packs.h>
 
+#ifdef FURI_PORT_TEMBED
+#include <linked_apps.h>
+#endif
+
 #define TAG "Loader"
 
 #define LOADER_MAGIC_THREAD_VALUE 0xDEADBEEF
@@ -381,6 +385,12 @@ static FlipperInternalApplication const* loader_find_application_by_name_in_list
         if((strcmp(name, list[i].name) == 0) || (strcmp(name, list[i].appid) == 0)) {
             return &list[i];
         }
+#ifdef FURI_PORT_TEMBED
+        // FAPs of the firmware itself are linked in
+        if(linked_app_match(name, list[i].appid, ".fap")) {
+            return &list[i];
+        }
+#endif
     }
     return NULL;
 }
@@ -631,7 +641,9 @@ static LoaderMessageLoaderStatusResult loader_start_external_app(
             FURI_LOG_W(TAG, "Triggering BP for debugger");
             /* After hitting this, you can set breakpoints in your .fap's code
              * Note that you have to toggle breakpoints that were set before */
+#ifdef __arm__
             __asm volatile("bkpt 0");
+#endif
         }
 
         loader_start_app_thread(loader, flags);

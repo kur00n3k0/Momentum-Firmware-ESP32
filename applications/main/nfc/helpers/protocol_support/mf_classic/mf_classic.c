@@ -119,12 +119,14 @@ static void nfc_scene_read_menu_on_enter_mf_classic(NfcApp* instance) {
     submenu_remove_item(submenu, SubmenuIndexCommonWrite);
 
     if(!mf_classic_is_card_read(data)) {
+#ifndef FURI_PORT_TEMBED // Needs the emulation of a Mifare Classic card
         submenu_add_item(
             submenu,
             "Extract MFC Keys",
             SubmenuIndexDetectReader,
             nfc_protocol_support_common_submenu_callback,
             instance);
+#endif
 
         submenu_add_item(
             submenu,
@@ -133,12 +135,14 @@ static void nfc_scene_read_menu_on_enter_mf_classic(NfcApp* instance) {
             nfc_protocol_support_common_submenu_callback,
             instance);
 
+#ifndef FURI_PORT_TEMBED // These come from "Extract MFC Keys"
         submenu_add_item(
             submenu,
             "Crack nonces in MFKey32",
             SubmenuIndexCrackNonces,
             nfc_protocol_support_common_submenu_callback,
             instance);
+#endif
     }
 
     submenu_add_item(
@@ -173,12 +177,14 @@ static void nfc_scene_saved_menu_on_enter_mf_classic(NfcApp* instance) {
     submenu_change_item_label(submenu, SubmenuIndexCommonWrite, "Write to Initial Card");
 
     if(!mf_classic_is_card_read(data)) {
+#ifndef FURI_PORT_TEMBED // Needs the emulation of a Mifare Classic card
         submenu_add_item(
             submenu,
             "Extract MFC Keys",
             SubmenuIndexDetectReader,
             nfc_protocol_support_common_submenu_callback,
             instance);
+#endif
 
         submenu_add_item(
             submenu,

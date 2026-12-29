@@ -7,6 +7,10 @@
 
 #include <m-list.h>
 
+#ifdef FURI_PORT_TEMBED
+#include <linked_apps.h>
+#endif
+
 #define TAG "Fap"
 
 struct FlipperApplication {
@@ -17,6 +21,9 @@ struct FlipperApplication {
     void* ep_thread_args;
 
     bool preloaded_manifest;
+#ifdef FURI_PORT_TEMBED
+    FlipperApplicationPluginEntryPoint linked_plugin; /**< part of the firmware, no ELF file */
+#endif
 };
 
 /********************** Debugger access to loader state **********************/
@@ -222,6 +229,15 @@ FlipperApplicationPreloadStatus
     furi_check(app);
     furi_check(path);
 
+#ifdef FURI_PORT_TEMBED
+    for(size_t i = 0; i < LINKED_PLUGINS_COUNT; i++) {
+        if(linked_app_match(path, LINKED_PLUGINS[i].appid, ".fal")) {
+            app->linked_plugin = LINKED_PLUGINS[i].entry_point;
+            return FlipperApplicationPreloadStatusSuccess;
+        }
+    }
+#endif
+
     return flipper_application_load(app, path, true);
 }
 
@@ -232,6 +248,10 @@ const FlipperApplicationManifest* flipper_application_get_manifest(FlipperApplic
 
 FlipperApplicationLoadStatus flipper_application_map_to_memory(FlipperApplication* app) {
     furi_check(app);
+
+#ifdef FURI_PORT_TEMBED
+    if(app->linked_plugin) return FlipperApplicationLoadStatusSuccess;
+#endif
 
     ELFFileLoadStatus status = elf_file_load_sections(app->elf);
 
@@ -325,6 +345,10 @@ const char* flipper_application_load_status_to_string(FlipperApplicationLoadStat
 const FlipperAppPluginDescriptor*
     flipper_application_plugin_get_descriptor(FlipperApplication* app) {
     furi_check(app);
+
+#ifdef FURI_PORT_TEMBED
+    if(app->linked_plugin) return app->linked_plugin();
+#endif
 
     if(!flipper_application_is_plugin(app)) {
         return NULL;

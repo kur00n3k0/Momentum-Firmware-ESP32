@@ -41,6 +41,9 @@ static DialogMessageButton about_screen_product(DialogsApp* dialogs, DialogMessa
     return result;
 }
 
+// Address and certifications of the Flipper Zero, they do not cover other devices
+#ifndef FURI_PORT_TEMBED
+
 static DialogMessageButton about_screen_address(DialogsApp* dialogs, DialogMessage* message) {
     DialogMessageButton result;
 
@@ -128,6 +131,8 @@ static DialogMessageButton about_screen_cert_mexico(DialogsApp* dialogs, DialogM
     return result;
 }
 
+#endif
+
 static DialogMessageButton about_screen_hw_version(DialogsApp* dialogs, DialogMessage* message) {
     DialogMessageButton result;
     FuriString* buffer;
@@ -206,6 +211,7 @@ const AboutDialogScreen about_screens[] = {
     about_screen_product,
     about_screen_hw_version,
     about_screen_fw_version,
+#ifndef FURI_PORT_TEMBED
     about_screen_compliance,
     about_screen_address,
     about_screen_icon1,
@@ -214,6 +220,7 @@ const AboutDialogScreen about_screens[] = {
     about_screen_cert_china_1,
     about_screen_cert_taiwan,
     about_screen_cert_mexico,
+#endif
 };
 
 int32_t about_settings_app(void* p) {

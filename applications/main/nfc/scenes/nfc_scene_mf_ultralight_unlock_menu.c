@@ -19,6 +19,7 @@ void nfc_scene_mf_ultralight_unlock_menu_on_enter(void* context) {
 
     uint32_t state =
         scene_manager_get_scene_state(nfc->scene_manager, NfcSceneMfUltralightUnlockMenu);
+#ifndef FURI_PORT_TEMBED // The password depends on the UID, which can not be emulated
     if(nfc_device_get_protocol(nfc->nfc_device) == NfcProtocolMfUltralight) {
         const MfUltralightData* mfu_data =
             nfc_device_get_data(nfc->nfc_device, NfcProtocolMfUltralight);
@@ -32,6 +33,7 @@ void nfc_scene_mf_ultralight_unlock_menu_on_enter(void* context) {
                 nfc);
         }
     }
+#endif
     submenu_add_item(
         submenu,
         "Auth As Ameebo",

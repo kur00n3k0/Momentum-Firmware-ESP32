@@ -84,6 +84,12 @@ static bool subghz_keystore_process_line(SubGhzKeystore* instance, char* line) {
     }
 }
 
+#ifdef FURI_PORT_TEMBED
+static void subghz_keystore_mess_with_iv(uint8_t* iv) {
+    // This device has no enclave with the key for encrypted files. Loading it fails later.
+    UNUSED(iv);
+}
+#else
 static void subghz_keystore_mess_with_iv(uint8_t* iv) {
     // Alignment check for `ldrd` instruction
     furi_assert(((uint32_t)iv) % 4 == 0);
@@ -111,6 +117,7 @@ static void subghz_keystore_mess_with_iv(uint8_t* iv) {
                  : "r"(iv)
                  : "r0", "r1", "r2", "r3", "memory");
 }
+#endif
 
 static bool subghz_keystore_read_file(SubGhzKeystore* instance, Stream* stream, uint8_t* iv) {
     bool result = true;

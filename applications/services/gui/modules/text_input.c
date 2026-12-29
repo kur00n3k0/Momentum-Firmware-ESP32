@@ -293,7 +293,8 @@ static void text_input_view_draw_callback(Canvas* canvas, void* _model) {
     canvas_draw_str(canvas, 2, 8, model->header);
     elements_slightly_rounded_frame(canvas, 1, 12, 126, 15);
 
-    char buf[text_length + 1];
+    char buf[text_length + 2]; // One more for the cursor
+    buf[0] = '\0'; // There is no text buffer after a reset
     if(model->text_buffer) {
         strlcpy(buf, model->text_buffer, sizeof(buf));
     }
@@ -526,6 +527,39 @@ static void text_input_handle_ok(TextInput* text_input, TextInputModel* model, I
     }
 }
 
+#ifdef FURI_PORT_TEMBED
+/* Turning walks through all keys of the keyboard, turning while pushed changes the row */
+static void text_input_map_encoder(TextInputModel* model, InputEvent* event) {
+    const Keyboard* keyboard = keyboards[model->selected_keyboard];
+    const bool moves = !model->cursor_select &&
+                       (event->type == InputTypeShort || event->type == InputTypeRepeat);
+    switch(event->key) {
+    case InputKeyUp:
+        event->key = InputKeyLeft;
+        if(moves && model->selected_column == 0) {
+            model->selected_row =
+                (model->selected_row + keyboard_row_count - 1) % keyboard_row_count;
+        }
+        break;
+    case InputKeyDown:
+        event->key = InputKeyRight;
+        if(moves && model->selected_column >= get_row_size(keyboard, model->selected_row) - 1) {
+            model->selected_row = (model->selected_row + 1) % keyboard_row_count;
+            model->selected_column = UINT8_MAX - 1;
+        }
+        break;
+    case InputKeyLeft:
+        event->key = InputKeyUp;
+        break;
+    case InputKeyRight:
+        event->key = InputKeyDown;
+        break;
+    default:
+        break;
+    }
+}
+#endif
+
 static bool text_input_view_input_callback(InputEvent* event, void* context) {
     TextInput* text_input = context;
     furi_assert(text_input);
@@ -534,6 +568,12 @@ static bool text_input_view_input_callback(InputEvent* event, void* context) {
 
     // Acquire model
     TextInputModel* model = view_get_model(text_input->view);
+
+#ifdef FURI_PORT_TEMBED
+    InputEvent encoder_event = *event;
+    event = &encoder_event;
+    if(!model->validator_message_visible) text_input_map_encoder(model, event);
+#endif
 
     if((!(event->type == InputTypePress) && !(event->type == InputTypeRelease)) &&
        model->validator_message_visible) {

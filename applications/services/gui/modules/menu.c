@@ -593,6 +593,24 @@ static bool menu_input_callback(InputEvent* event, void* context) {
     }
 
     if(event->type == InputTypeShort || event->type == InputTypeRepeat) {
+#ifdef FURI_PORT_TEMBED
+        // The encoder turns up and down, one-row styles only move left and right
+        switch(momentum_settings.menu_style) {
+        case MenuStyleDsi:
+        case MenuStylePs4:
+        case MenuStyleVertical:
+        case MenuStyleCoverFlow:
+            if(event->key == InputKeyUp) {
+                event->key = InputKeyLeft;
+            } else if(event->key == InputKeyDown) {
+                event->key = InputKeyRight;
+            }
+            break;
+        default:
+            break;
+        }
+#endif
+
         switch(event->key) {
         case InputKeyUp:
             menu_process_up(menu);

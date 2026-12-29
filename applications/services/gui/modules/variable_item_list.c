@@ -38,6 +38,9 @@ typedef struct {
     FuriString* header;
     size_t scroll_counter;
     bool locked_message_visible;
+#ifdef FURI_PORT_TEMBED
+    bool editing; /**< turning the encoder changes the value of the selected item */
+#endif
 } VariableItemListModel;
 
 static void variable_item_list_process_up(VariableItemList* variable_item_list);
@@ -45,6 +48,9 @@ static void variable_item_list_process_down(VariableItemList* variable_item_list
 static void variable_item_list_process_left(VariableItemList* variable_item_list);
 static void variable_item_list_process_right(VariableItemList* variable_item_list);
 static void variable_item_list_process_ok(VariableItemList* variable_item_list);
+#ifdef FURI_PORT_TEMBED
+VariableItem* variable_item_list_get_selected_item(VariableItemListModel* model);
+#endif
 
 static size_t variable_item_list_items_on_screen(VariableItemListModel* model) {
     size_t res = 4;
@@ -121,6 +127,17 @@ static void variable_item_list_draw_callback(Canvas* canvas, void* _model) {
             if(item->locked) {
                 canvas_draw_icon(canvas, value_pos_x, item_text_y - 8, &I_Lock_7x8);
             } else {
+#ifdef FURI_PORT_TEMBED
+                if(model->editing && position == model->position) {
+                    canvas_draw_box(
+                        canvas,
+                        value_pos_x - 2,
+                        item_y + 2,
+                        item_width - value_pos_x + 1,
+                        item_height - 4);
+                    canvas_set_color(canvas, ColorBlack);
+                }
+#endif
                 if(item->current_value_index > 0) {
                     canvas_draw_str(canvas, value_pos_x, item_text_y, "<");
                 }
@@ -173,6 +190,9 @@ void variable_item_list_set_selected_item(VariableItemList* variable_item_list, 
         variable_item_list->view,
         VariableItemListModel * model,
         {
+#ifdef FURI_PORT_TEMBED
+            model->editing = false;
+#endif
             uint8_t position = index;
             const size_t items_count = VariableItemArray_size(model->items);
             uint8_t items_on_screen = variable_item_list_items_on_screen(model);
@@ -224,10 +244,47 @@ void variable_item_list_set_header(VariableItemList* variable_item_list, const c
         true);
 }
 
+#ifdef FURI_PORT_TEMBED
+/* Ok starts and ends editing of items with several values. Returns true if the event has been
+ * used up, up and down become left and right. */
+static bool variable_item_list_edit(VariableItemList* variable_item_list, InputEvent* event) {
+    bool consumed = false;
+    with_view_model(
+        variable_item_list->view,
+        VariableItemListModel * model,
+        {
+            if(model->editing) {
+                if(event->key == InputKeyUp) {
+                    event->key = InputKeyLeft;
+                } else if(event->key == InputKeyDown) {
+                    event->key = InputKeyRight;
+                } else if(event->key == InputKeyOk || event->key == InputKeyBack) {
+                    consumed = event->type == InputTypeShort;
+                    if(consumed) model->editing = false;
+                }
+            } else if(
+                event->key == InputKeyOk && event->type == InputTypeShort &&
+                VariableItemArray_size(model->items)) {
+                const VariableItem* item = variable_item_list_get_selected_item(model);
+                /* The callback still gets called, it may open another screen */
+                model->editing = !item->locked && item->values_count > 1;
+            }
+        },
+        true);
+    return consumed;
+}
+#endif
+
 static bool variable_item_list_input_callback(InputEvent* event, void* context) {
     VariableItemList* variable_item_list = context;
     furi_assert(variable_item_list);
     bool consumed = false;
+
+#ifdef FURI_PORT_TEMBED
+    InputEvent edit_event = *event;
+    event = &edit_event;
+    if(variable_item_list_edit(variable_item_list, event)) return true;
+#endif
 
     bool locked_message_visible = false;
     with_view_model(
@@ -509,6 +566,9 @@ void variable_item_list_reset(VariableItemList* variable_item_list) {
                 furi_string_free(VariableItemArray_ref(it)->locked_message);
             }
             VariableItemArray_reset(model->items);
+#ifdef FURI_PORT_TEMBED
+            model->editing = false;
+#endif
             furi_string_reset(model->header);
         },
         false);

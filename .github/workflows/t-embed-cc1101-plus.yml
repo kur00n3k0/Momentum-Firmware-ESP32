@@ -1,0 +1,79 @@
+name: T-Embed CC1101 Plus port
+
+on:
+  push:
+    paths:
+      - ".github/workflows/t-embed-cc1101-plus.yml"
+      - "applications/**"
+      - "!applications/external/**"
+      - "assets/**"
+      - "furi/**"
+      - "lib/**"
+      - "scripts/**"
+      - "targets/**"
+      - "ports/t-embed-cc1101-plus/**"
+  pull_request:
+    paths:
+      - ".github/workflows/t-embed-cc1101-plus.yml"
+      - "applications/**"
+      - "!applications/external/**"
+      - "assets/**"
+      - "furi/**"
+      - "lib/**"
+      - "scripts/**"
+      - "targets/**"
+      - "ports/t-embed-cc1101-plus/**"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: espressif/idf:v5.5.7
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: board
+          - variant: board+unit_tests
+          - variant: hwdiag
+          - variant: smoke+qemu+quick
+            run: --expect "SMOKE PASS"
+          - variant: crashtest+qemu
+            run: --expect "CRASHTEST PASS" --allow-crash
+    defaults:
+      run:
+        shell: bash
+        working-directory: ports/t-embed-cc1101-plus
+    steps:
+      - uses: actions/checkout@v4
+
+      # The build derives the version from git, the checkout belongs to another user
+      - run: git config --global --add safe.directory '*'
+
+      - name: Build
+        run: |
+          . "$IDF_PATH/export.sh"
+          pip install pillow heatshrink2 colorlog
+          tools/build.sh "${{ matrix.variant }}"
+
+      - name: Run in QEMU
+        if: matrix.run
+        run: |
+          apt-get update && apt-get install -y libsdl2-2.0-0 libpixman-1-0 libslirp0
+          python "$IDF_PATH/tools/idf_tools.py" install qemu-xtensa
+          . "$IDF_PATH/export.sh"
+          tools/qemu_run.py "build/${{ matrix.variant }}" --qemu "$(command -v qemu-system-xtensa)" ${{ matrix.run }}
+
+      - name: Upload firmware
+        if: ${{ !matrix.run }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: t-embed-cc1101-plus-${{ matrix.variant }}
+          path: |
+            ports/t-embed-cc1101-plus/build/${{ matrix.variant }}/flash_args
+            ports/t-embed-cc1101-plus/build/${{ matrix.variant }}/*.bin
+            ports/t-embed-cc1101-plus/build/${{ matrix.variant }}/*.elf
+            ports/t-embed-cc1101-plus/build/${{ matrix.variant }}/bootloader/bootloader.bin
+            ports/t-embed-cc1101-plus/build/${{ matrix.variant }}/partition_table/partition-table.bin

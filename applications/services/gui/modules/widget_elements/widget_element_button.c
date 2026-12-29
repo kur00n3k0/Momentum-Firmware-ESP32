@@ -76,3 +76,12 @@ WidgetElement* widget_element_button_create(
 
     return gui_button;
 } //-V773
+
+#ifdef FURI_PORT_TEMBED
+const char* widget_element_button_get(WidgetElement* element, GuiButtonType* button_type) {
+    if(element->draw != gui_button_draw) return NULL;
+    GuiButtonModel* model = element->model;
+    *button_type = model->button_type;
+    return furi_string_get_cstr(model->text);
+}
+#endif

@@ -28,12 +28,14 @@ void nfc_scene_start_on_enter(void* context) {
     nfc_detected_protocols_reset(nfc->detected_protocols);
 
     submenu_add_item(submenu, "Read", SubmenuIndexRead, nfc_scene_start_submenu_callback, nfc);
+#ifndef FURI_PORT_TEMBED // Needs the emulation of a Mifare Classic card
     submenu_add_item(
         submenu,
         "Extract MFC Keys",
         SubmenuIndexDetectReader,
         nfc_scene_start_submenu_callback,
         nfc);
+#endif
     submenu_add_item(submenu, "Saved", SubmenuIndexSaved, nfc_scene_start_submenu_callback, nfc);
     submenu_add_item(
         submenu, "Extra Actions", SubmenuIndexExtraAction, nfc_scene_start_submenu_callback, nfc);
