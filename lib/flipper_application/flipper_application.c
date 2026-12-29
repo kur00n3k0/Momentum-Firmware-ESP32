@@ -302,8 +302,13 @@ FuriThread* flipper_application_alloc_thread(FlipperApplication* app, const char
     }
 
     const FlipperApplicationManifest* manifest = flipper_application_get_manifest(app);
-    app->thread = furi_thread_alloc_ex(
-        manifest->name, manifest->stack_size, flipper_application_thread, app);
+    size_t stack_size = manifest->stack_size;
+#ifdef FURI_PORT_TEMBED
+    // Apps set their stack as small as it gets on Cortex-M4, Xtensa needs more
+    stack_size += 2048;
+#endif
+    app->thread =
+        furi_thread_alloc_ex(manifest->name, stack_size, flipper_application_thread, app);
 
     return app->thread;
 }

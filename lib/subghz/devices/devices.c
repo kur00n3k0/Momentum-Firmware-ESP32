@@ -53,6 +53,10 @@ void subghz_devices_end(const SubGhzDevice* device) {
 }
 
 bool subghz_devices_is_connect(const SubGhzDevice* device) {
+#ifdef FURI_PORT_TEMBED
+    // There is no driver for an external module, and some apps do not check for that
+    if(!device) return false;
+#endif
     furi_check(device);
     bool ret = false;
     if(device->interconnect->is_connect) {

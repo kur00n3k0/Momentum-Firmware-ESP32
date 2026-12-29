@@ -28,6 +28,7 @@
 
 #define USB_POLL_MS       (100)
 #define USB_TX_TIMEOUT_MS (100)
+#define USB_HOST_GONE_MS  (300)
 
 /* For the host to see that the device was gone */
 #define USB_RECONNECT_DELAY_MS (500)
@@ -119,13 +120,30 @@ static void furi_hal_cdc_rx_enable(bool enable) {
     FURI_CRITICAL_EXIT();
 }
 
+/* The driver looks for the packets that the host sends every millisecond, and reports it gone
+ * for a moment after a few late ticks. Only believe that when it stays gone. */
+static bool furi_hal_cdc_host_present(void) {
+    static bool missing = false;
+    static uint32_t missing_since;
+
+    if(usb_serial_jtag_is_connected()) {
+        missing = false;
+        return true;
+    }
+    if(!missing) {
+        missing = true;
+        missing_since = furi_get_tick();
+    }
+    return furi_get_tick() - missing_since < furi_ms_to_ticks(USB_HOST_GONE_MS);
+}
+
 static int32_t furi_hal_cdc_rx_thread(void* context) {
     UNUSED(context);
 
     while(true) {
         /* Only the host going away can be seen, not a program opening the port. The first
          * byte received takes its place. */
-        if(furi_hal_usb.connected && !usb_serial_jtag_is_connected()) {
+        if(furi_hal_usb.connected && !furi_hal_cdc_host_present()) {
             furi_hal_cdc_set_connected(false);
         }
 
@@ -146,8 +164,7 @@ static int32_t furi_hal_cdc_rx_thread(void* context) {
         furi_hal_usb.rx_size = size;
         if(furi_hal_cdc_event(CdcEventRx)) {
             /* The receiver may take its time, but not forever if it has stopped */
-            while(furi_hal_usb.rx_size && furi_hal_usb.callbacks &&
-                  usb_serial_jtag_is_connected()) {
+            while(furi_hal_usb.rx_size && furi_hal_usb.callbacks && furi_hal_cdc_host_present()) {
                 furi_semaphore_acquire(furi_hal_usb.rx_consumed, furi_ms_to_ticks(USB_POLL_MS));
             }
         }

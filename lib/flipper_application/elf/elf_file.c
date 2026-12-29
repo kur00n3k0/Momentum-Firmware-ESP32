@@ -6,6 +6,10 @@
 #include "elf_api_interface.h"
 #include "../api_hashtable/api_hashtable.h"
 
+#ifdef FURI_PORT_TEMBED
+#include <furi_esp.h>
+#endif
+
 #define TAG "Elf"
 
 #define ELF_NAME_BUFFER_LEN        32
@@ -22,6 +26,10 @@
 #endif
 
 #define ELF_INVALID_ADDRESS 0xFFFFFFFF
+
+#if defined(FURI_PORT_TEMBED) && !defined(R_XTENSA_32)
+#define R_XTENSA_32 1
+#endif
 
 #define TRAMPOLINE_CODE_SIZE 6
 
@@ -177,6 +185,16 @@ static ELFSection* elf_section_of(ELFFile* elf, int index) {
     return NULL;
 }
 
+/* The address for the application itself, not always the one to write the section with */
+static Elf32_Addr elf_section_address(const ELFSection* section) {
+#ifdef FURI_PORT_TEMBED
+    if(section->executable && section->data) {
+        return (Elf32_Addr)furi_port_code_address(section->data);
+    }
+#endif
+    return (Elf32_Addr)section->data;
+}
+
 static Elf32_Addr elf_address_of(ELFFile* elf, Elf32_Sym* sym, const char* sName) {
     if(sym->st_shndx == SHN_UNDEF) {
         Elf32_Addr addr = 0;
@@ -187,7 +205,7 @@ static Elf32_Addr elf_address_of(ELFFile* elf, Elf32_Sym* sym, const char* sName
     } else {
         ELFSection* symSec = elf_section_of(elf, sym->st_shndx);
         if(symSec) {
-            return ((Elf32_Addr)symSec->data) + sym->st_value;
+            return elf_section_address(symSec) + sym->st_value;
         }
     }
     FURI_LOG_D(TAG, "  Can not find address for symbol %s", sName);
@@ -325,6 +343,11 @@ static void elf_relocate_mov(Elf32_Addr relAddr, int type, Elf32_Addr symAddr) {
 
 static bool elf_relocate_symbol(ELFFile* elf, Elf32_Addr relAddr, int type, Elf32_Addr symAddr) {
     switch(type) {
+#ifdef FURI_PORT_TEMBED
+    case R_XTENSA_32: // the only type tools/faps.py leaves in the file
+        *((uint32_t*)relAddr) += symAddr;
+        break;
+#endif
     case R_ARM_TARGET1:
     case R_ARM_ABS32:
         *((uint32_t*)relAddr) += symAddr;
@@ -485,7 +508,14 @@ static ELFLoadSectionResult
         return ELFLoadSectionResultNoMemory;
     }
 
+#ifdef FURI_PORT_TEMBED
+    section->executable = section_header->sh_flags & SHF_EXECINSTR;
+    section->data = section->executable ?
+                        furi_port_code_alloc(section_header->sh_size) :
+                        aligned_malloc(section_header->sh_size, section_header->sh_addralign);
+#else
     section->data = aligned_malloc(section_header->sh_size, section_header->sh_addralign);
+#endif
     section->size = section_header->sh_size;
 
     furi_kernel_unlock();
@@ -730,7 +760,7 @@ static bool elf_relocate_fast(ELFFile* elf, ELFSection* s) {
         if(is_section) {
             ELFSection* symSec = elf_section_of(elf, hash_or_section_index);
             if(symSec) {
-                address = ((Elf32_Addr)symSec->data) + section_value;
+                address = elf_section_address(symSec) + section_value;
             }
         } else {
             address = elf_address_of_by_hash(elf, hash_or_section_index);
@@ -992,9 +1022,16 @@ ELFFileLoadStatus elf_file_load_sections(ELFFile* elf) {
             FURI_LOG_E(TAG, "No .text section found");
             status = ELFFileLoadStatusUnspecifiedError;
         } else {
-            elf->entry += (uint32_t)text_section->data;
+            elf->entry += elf_section_address(text_section);
         }
     }
+
+#ifdef FURI_PORT_TEMBED
+    for(ELFSectionDict_it(it, elf->sections); !ELFSectionDict_end_p(it); ELFSectionDict_next(it)) {
+        const ELFSection* section = &ELFSectionDict_cref(it)->value;
+        if(section->executable) furi_port_code_sync(section->data, section->size);
+    }
+#endif
 
     FURI_LOG_D(TAG, "Relocation cache size: %u", AddressCache_size(elf->relocation_cache));
     FURI_LOG_D(TAG, "Trampoline cache size: %u", AddressCache_size(elf->trampoline_cache));

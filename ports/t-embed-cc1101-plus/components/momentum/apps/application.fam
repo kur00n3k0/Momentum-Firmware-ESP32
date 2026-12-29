@@ -1,16 +1,5 @@
-# Applications of the port. bt and expansion_start replace the originals: the
-# rest of the firmware opens their records, and a missing record blocks forever.
-
-App(
-    appid="bt",
-    name="BtStub",
-    apptype=FlipperAppType.STARTUP,
-    entry_point="bt_stub_on_system_start",
-    cdefines=["SRV_BT"],
-    requires=["cli"],
-    sources=["bt_stub.c"],
-    order=10,
-)
+# Applications of the port. expansion_start replaces the original: the rest of the firmware
+# opens its record, and a missing record blocks forever.
 
 App(
     appid="expansion_start",

@@ -9,11 +9,14 @@
 #include <core/memmgr_heap.h>
 #include <core/check.h>
 #include <core/common_defines.h>
+#include <furi_esp.h>
 
 #include <FreeRTOS.h>
 #include <task.h>
 
+#include <esp_cache.h>
 #include <esp_heap_caps.h>
+#include <soc/soc.h>
 
 #include <m-dict.h>
 
@@ -217,4 +220,38 @@ void* aligned_malloc(size_t size, size_t alignment) {
 
 void aligned_free(void* p) {
     if(p) furi_port_free(((void**)p)[-1]);
+}
+
+/* Executable memory
+ *
+ * Memory protection keeps the internal heap from being executed, so code goes to PSRAM. On
+ * the ESP32-S3 both buses share the page table of the cache: whatever is mapped at an address
+ * of the data bus is also there for the instruction bus, at a fixed distance. */
+
+#define CODE_LINE_SIZE  (64U) /* the largest one of both caches */
+#define CODE_BUS_OFFSET (SOC_IROM_LOW - SOC_DROM_LOW)
+
+void* furi_port_code_alloc(size_t size) {
+    /* Whole lines, and room for the header that aligned_free() expects */
+    const size_t total = ROUND_UP_TO(size, CODE_LINE_SIZE) * CODE_LINE_SIZE;
+    void* block = memmgr_alloc(total + 2 * CODE_LINE_SIZE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    void** aligned =
+        (void**)(((size_t)block + 2 * CODE_LINE_SIZE - 1) & ~(size_t)(CODE_LINE_SIZE - 1));
+    aligned[-1] = block;
+    return aligned;
+}
+
+void* furi_port_code_address(void* ptr) {
+    furi_check((uint32_t)ptr >= SOC_DROM_LOW && (uint32_t)ptr < SOC_DROM_HIGH);
+    return (uint8_t*)ptr + CODE_BUS_OFFSET;
+}
+
+void furi_port_code_sync(void* ptr, size_t size) {
+    if(!ptr || !size) return;
+    const size_t total = ROUND_UP_TO(size, CODE_LINE_SIZE) * CODE_LINE_SIZE;
+    ESP_ERROR_CHECK(esp_cache_msync(ptr, total, ESP_CACHE_MSYNC_FLAG_DIR_C2M));
+    ESP_ERROR_CHECK(esp_cache_msync(
+        furi_port_code_address(ptr),
+        total,
+        ESP_CACHE_MSYNC_FLAG_DIR_M2C | ESP_CACHE_MSYNC_FLAG_TYPE_INST));
 }

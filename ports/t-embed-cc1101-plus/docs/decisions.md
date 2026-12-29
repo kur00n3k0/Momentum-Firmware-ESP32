@@ -14,8 +14,8 @@ Phase 0 decisions. The measurements behind them are in [`bringup.md`](bringup.md
 | 8 | UI | Keep the 128×64 canvas, scale 2.5× to 320×160 | Full width. 2× was too small on the device, blended pixels looked blurred. The middle one of 5 pixels is set when a neighbor is, so thin lines are always 3 wide |
 | 9 | Input | Rotate: Up/Down. Push: OK. Side button: Back. Push and rotate: Left/Right | Everything reachable with one hand. One key press per 2 edges, that is one detent. Push and rotate is awkward, see 16 |
 | 10 | NFC | After the first release, PN532 subset | Different chip class than the ST25R3916 |
-| 11 | BLE | After the first release | Needs a new stack, and memory |
-| 12 | External apps | After the first release, built-in apps only | `.fap` files are ARM code, they need a new toolchain target and loader |
+| 11 | BLE | NimBLE below the `aci_*` functions of the STM32WB | See below |
+| 12 | External apps | Built again for this chip with `tools/faps.py`, code runs from PSRAM | See below |
 | 13 | LCD reset | Software reset, GPIO40 belongs to the speaker | Measured: the panel starts without a reset pin and ignores GPIO40 |
 | 14 | Gauge | Never write the Flipper's 2100 mAh profile | The battery has 1300 mAh |
 | 15 | Charger | Write 576 mA at every start | LilyGo allows 600 mA. The charger keeps whatever the last firmware set, 1280 mA on the test board |
@@ -46,6 +46,42 @@ The price is that the second core idles. Revisit it if Sub-GHz timing or Wi-Fi/B
 Momentum relies on `malloc` returning zeroed memory and crashing instead of returning NULL. ESP-IDF
 drivers rely on the standard behaviour, for example by trying again elsewhere after NULL. The two are kept
 apart at compile time with a force-included header, not with a global replacement.
+
+## 11: Bluetooth
+
+The Flipper talks to a second processor with about 30 functions, `aci_*` and `hci_*`, and gets events as
+packets. `ble_aci.c` implements these on top of NimBLE. So the GAP, all services and profiles, the
+Bluetooth service, its settings and the CLI command are the original sources, and apps can define their own
+profiles. A HAL of its own would have replaced most of them.
+
+- `ble_nimble.c` is the only file that knows NimBLE, the headers of both sides define the same names.
+- The stack needs internal RAM, so it starts with the first advertisement and stops with the last one.
+- The keys of paired devices are kept in RAM and saved by the Bluetooth service, like on the Flipper.
+  NimBLE does not write to the flash.
+- Starting the radio takes about 5 KB of stack, and any app can do it by turning on a beacon. So start and
+  stop run in a thread of their own.
+- Bluetooth takes one of the two interrupts of priority 3. The two interrupts of the infrared receiver
+  share the other one.
+- Not included: central role, scanning, radio tests, firmware updates of the radio.
+
+## 12: external apps
+
+- `tools/faps.py` links an app completely, only functions of the firmware stay open. Calls within the app
+  are direct, and all that is left to adjust are 32-bit words. An object file, as on the Flipper, would need
+  a loader that understands instructions, and calls have a range of 512 KB.
+- The file format, the manifest and the relocation tables are those of the Flipper. The loader has four
+  small changes behind `FURI_PORT_TEMBED`.
+- Memory protection keeps the internal heap from being executed. PSRAM is mapped for both buses at
+  once, the code is written at `0x3C...` and runs at `0x42...`.
+- The list of functions is the one of the Flipper, `targets/f7/api_symbols.csv`, reduced to what the
+  libraries define (`gen_api.py`). It is made after the libraries are built. The API version is the same, the
+  hardware target 83 keeps ARM files out.
+- Apps are compiled as C17. With C23, which the firmware uses, `()` means "no arguments" for GCC 14 and not
+  for the compiler of fbt.
+- The table keeps functions that the firmware itself does not use, with the JavaScript engine about
+  128 KB.
+- Apps get 4 KB of stack on top of the usual rule (twice the size and 1 KB). Many ask for as little as
+  works on the Flipper, Minesweeper had 250 bytes left.
 
 ## 24: NFC emulation
 

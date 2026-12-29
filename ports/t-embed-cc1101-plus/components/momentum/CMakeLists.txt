@@ -20,7 +20,7 @@ set(LIB "${MOMENTUM_ROOT}/lib")
 # application.
 set(MOMENTUM_APPS
     # services
-    cli_vcp rpc_start expansion_start bt desktop loader power cli_tembed
+    cli_vcp rpc_start expansion_start bt bt_settings cli_bt desktop loader power cli_tembed
     settings_apps
     archive
     momentum_app
@@ -86,7 +86,11 @@ file(GLOB VENDOR_SRCS CONFIGURE_DEPENDS
     "${LIB}/heatshrink/heatshrink_*.c"
     "${LIB}/nanopb/pb_*.c")
 list(REMOVE_ITEM VENDOR_SRCS "${LIB}/u8g2/u8g2_glue.c")
+# Only for the JavaScript runner, which is an external application
+file(GLOB_RECURSE MJS_SRCS CONFIGURE_DEPENDS "${LIB}/mjs/*.c")
+set_source_files_properties(${MJS_SRCS} PROPERTIES INCLUDE_DIRECTORIES "${LIB}/mjs")
 list(APPEND VENDOR_SRCS
+    ${MJS_SRCS}
     "${LIB}/fatfs/diskio.c"
     "${LIB}/fatfs/ff.c"
     "${LIB}/fatfs/ff_gen_drv.c"
@@ -159,7 +163,7 @@ idf_component_register(
         ${ASSET_SRCS}
         ${PROTO_SRCS}
         "${GENERATED}/applications.c"
-        "src/firmware_api_stub.c"
+        "src/firmware_api_tembed.cpp"
         "src/nfc_pn532.c"
         "src/rpc_gpio_tembed.c"
     INCLUDE_DIRS
@@ -200,6 +204,16 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE
     FW_CFG_default
     FW_ORIGIN_Momentum
     ${MOMENTUM_APP_DEFINES})
+
+# External applications are built for the API of this version, see gen_api.py
+file(STRINGS "${MOMENTUM_ROOT}/targets/f7/api_symbols.csv" API_VERSION REGEX "^Version,")
+string(REGEX REPLACE "^Version,[^,]*,([0-9]+)\\.([0-9]+),.*" "\\1;\\2" API_VERSION "${API_VERSION}")
+list(GET API_VERSION 0 API_MAJOR)
+list(GET API_VERSION 1 API_MINOR)
+set_source_files_properties("src/firmware_api_tembed.cpp" PROPERTIES COMPILE_DEFINITIONS
+    "FIRMWARE_API_MAJOR=${API_MAJOR};FIRMWARE_API_MINOR=${API_MINOR}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${MOMENTUM_ROOT}/targets/f7/api_symbols.csv")
 
 # Applications and plugins with hidden symbols, see gen_apps.py
 

@@ -7,7 +7,6 @@
  */
 #include <furi_hal.h>
 #include <furi_hal_memory.h>
-#include <ble_glue.h>
 
 /* There is no vibration motor */
 
@@ -56,26 +55,6 @@ void furi_hal_serial_control_init(void) {
 void furi_hal_serial_control_set_logging_config(FuriHalSerialId serial_id, uint32_t baud_rate) {
     UNUSED(serial_id);
     UNUSED(baud_rate);
-}
-
-/* Bluetooth: not ported yet */
-
-void furi_hal_bt_start_advertising(void) {
-}
-
-void furi_hal_bt_stop_advertising(void) {
-}
-
-bool furi_hal_bt_is_alive(void) {
-    return false;
-}
-
-bool furi_hal_bt_is_active(void) {
-    return false;
-}
-
-const BleGlueC2Info* ble_glue_get_c2_info(void) {
-    return NULL;
 }
 
 /* There is no key store. An enclave without keys is a valid one, the desktop shows an

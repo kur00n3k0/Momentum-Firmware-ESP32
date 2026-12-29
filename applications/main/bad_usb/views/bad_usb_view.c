@@ -60,9 +60,7 @@ static void bad_usb_draw_callback(Canvas* canvas, void* _model) {
        (state == BadUsbStateNotConnected)) {
         elements_button_center(canvas, "Run");
         elements_button_left(canvas, "Config");
-#ifndef FURI_PORT_TEMBED /* no Bluetooth yet */
         elements_button_right(canvas, model->interface == BadUsbHidInterfaceBle ? "USB" : "BLE");
-#endif
     } else if((state == BadUsbStateRunning) || (state == BadUsbStateDelay)) {
         elements_button_center(canvas, "Stop");
         if(!model->pause_wait) {

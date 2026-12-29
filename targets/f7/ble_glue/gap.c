@@ -559,7 +559,12 @@ bool gap_init(
     gap->command_queue = furi_message_queue_alloc(8, sizeof(GapCommand));
 
     // Thread configuration
+#ifdef FURI_PORT_TEMBED
+    // The Bluetooth stack is called from this thread, there is no second core for it
+    gap->thread = furi_thread_alloc_ex("BleGapDriver", 1536, gap_app, gap);
+#else
     gap->thread = furi_thread_alloc_ex("BleGapDriver", 1024, gap_app, gap);
+#endif
     furi_thread_start(gap->thread);
 
     // Set initial state

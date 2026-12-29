@@ -34,7 +34,7 @@ idf_component_register(
         "${FURI_DIR}"
         "${MOMENTUM_ROOT}/lib"
     REQUIRES freertos furi_hal_tembed
-    PRIV_REQUIRES heap esp_rom esp_system)
+    PRIV_REQUIRES heap esp_mm esp_rom esp_system)
 
 # SYSTEM: with its contracts disabled mlib has unused variables
 target_include_directories(${COMPONENT_LIB} SYSTEM PUBLIC "${MOMENTUM_ROOT}/lib/mlib")

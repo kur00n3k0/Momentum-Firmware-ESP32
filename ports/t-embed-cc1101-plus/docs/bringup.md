@@ -151,3 +151,42 @@ The first run of `test_subghz` keyed the transmitter at 433.92 MHz for less than
   the pause in front, sent by DMA from a buffer that holds all of it.
 - An LED ring that stays dark is the setting "LED Ring", which is off by default.
 - The smoke test in QEMU fails when the computer is overloaded: a delay of 20 ms takes too long there.
+
+## Bluetooth and external apps
+
+| Check | Result |
+| --- | --- |
+| Builds: `board`, `board+unit_tests`, `hwdiag`, `smoke+qemu+quick`, `crashtest+qemu` | Pass |
+| Emulator: `smoke+qemu+quick`, `crashtest+qemu` | Pass |
+| Emulator: `elf_file.c` loads, runs and unloads a test app with C and C++ 20 times | Pass, heap unchanged. The emulator has no caches, so this says nothing about `furi_port_code_sync()` |
+| All 223 files of `tools/faps.py` linked again at other addresses, compared with the relocation tables | Pass, 42 646 words, no difference |
+| Bluetooth: start, fast and slow advertising according to the stack | Pass. Not checked with a receiver |
+| Bluetooth: internal RAM | 37 KB while the radio is on, about 105 KB stay free |
+| Bluetooth: switched off and on 8 times | Pass, memory unchanged |
+| Bluetooth: beacon next to advertising, Bluetooth remote opened and closed | Pass |
+| Bluetooth: pairing, mobile app, remote and Bad KB with a computer or phone, keys after a restart | **Open** |
+| External apps: 118 opened and closed, screenshots of all with a screen | Pass, after the fixes below |
+| External apps: Tetris loaded 6 times in a row | Pass, memory unchanged |
+| JavaScript: `math.js`, `storage.js` from the CLI, `gui.js` on the screen | Pass |
+| Apps for the Flipper and for another firmware of this board | Rejected, "Hardware target mismatch" |
+| `test_loopback` and `test_loopback_ir` while Bluetooth advertises | Pass, up to 0.1 % of the Sub-GHz edges missed |
+| 2.7 MB to the SD card over USB while Bluetooth advertises | Pass, after the fix below |
+
+### Found on the way
+
+- The coexistence of Wi-Fi and Bluetooth is on by default as soon as Bluetooth is. Its start hangs in the
+  emulator, and there is no Wi-Fi, so it is off.
+- `extra_beacon.c` kept its mutex when the radio reported an error, the next call would have waited forever.
+  Fixed in the shared file, it is the same on the Flipper.
+- `CONFIG_BT_CTRL_BLE_MASTER=n` removes all connections, not only the central role. The controller then
+  refuses to advertise as connectable, and `bt hci_info` still said "advertising". Look at the log for that.
+- The USB driver of ESP-IDF reports the host gone after four late ticks, counted since the last reconnection
+  and not in a row. With Bluetooth that happened every few minutes. The CLI then restarted in the middle of a
+  command, or its event queue overflowed and the board crashed. Now the host has to be gone for 300 ms.
+- A crash during an upload to the SD card loses the current part of 64 KB, and `sd_sync.py` only notices at
+  the end, by the checksum.
+- Messages of ESP-IDF ended up in the middle of CLI output. While the CLI is open they go to its `log`
+  command.
+- Infrared reception crashed with Bluetooth on, there was no interrupt left.
+- Apps that look for an external Sub-GHz module without checking that there is a driver for it crashed. The
+  answer is "not connected" now.

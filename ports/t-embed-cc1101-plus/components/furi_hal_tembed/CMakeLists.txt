@@ -5,8 +5,11 @@ set(SRCS
 
 if(CONFIG_TEMBED_APP_FIRMWARE)
     list(APPEND SRCS
+        "ble_aci.c"
+        "ble_nimble.c"
         "bq25896_tembed.c"
         "furi_hal.c"
+        "furi_hal_bt.c"
         "furi_hal_display.c"
         "furi_hal_flash.c"
         "furi_hal_i2c.c"
@@ -28,6 +31,19 @@ if(CONFIG_TEMBED_APP_FIRMWARE)
         "${MOMENTUM_ROOT}/targets/f7/furi_hal/furi_hal_usb_hid.c"
         "${MOMENTUM_ROOT}/lib/libusb_stm32/src/usbd_core.c"
         "${MOMENTUM_ROOT}/lib/drivers/cc1101.c")
+    # Bluetooth, on top of ble_aci.c
+    set(BLE_GLUE "${MOMENTUM_ROOT}/targets/f7/ble_glue")
+    list(APPEND SRCS
+        "${BLE_GLUE}/extra_beacon.c"
+        "${BLE_GLUE}/gap.c"
+        "${BLE_GLUE}/furi_ble/event_dispatcher.c"
+        "${BLE_GLUE}/furi_ble/gatt.c"
+        "${BLE_GLUE}/profiles/serial_profile.c"
+        "${BLE_GLUE}/services/battery_service.c"
+        "${BLE_GLUE}/services/dev_info_service.c"
+        "${BLE_GLUE}/services/serial_service.c"
+        "${MOMENTUM_ROOT}/lib/ble_profile/extra_profiles/hid_profile.c"
+        "${MOMENTUM_ROOT}/lib/ble_profile/extra_services/hid_service.c")
 else()
     list(APPEND SRCS "furi_hal_minimal.c")
 endif()
@@ -41,6 +57,8 @@ idf_component_register(
         "${MOMENTUM_ROOT}/targets/furi_hal_include"
         "${MOMENTUM_ROOT}/targets/f7/furi_hal"
         "${MOMENTUM_ROOT}/targets/f7/ble_glue"
+        "${MOMENTUM_ROOT}/lib/ble_profile"
+        "${MOMENTUM_ROOT}/lib/stm32wb_copro/wpan"
         "${MOMENTUM_ROOT}/lib/libusb_stm32/inc"
         "${MOMENTUM_ROOT}/lib/toolbox"
         "${MOMENTUM_ROOT}/lib/datetime"
@@ -51,6 +69,7 @@ idf_component_register(
         momentum
         app_update
         bootloader_support
+        bt
         esp_driver_gpio
         esp_driver_gptimer
         esp_driver_i2c
@@ -69,6 +88,10 @@ idf_component_register(
         usb)
 
 momentum_component(${COMPONENT_LIB})
+
+# For the random address, which is not used
+set_source_files_properties("${MOMENTUM_ROOT}/targets/f7/ble_glue/gap.c"
+    PROPERTIES COMPILE_OPTIONS "-DLL_FLASH_GetUDN()=0")
 
 # Register layouts made of enum bit fields, see there. Not for files that include ESP-IDF
 # headers, their structures would change too.

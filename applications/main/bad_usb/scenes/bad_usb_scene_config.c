@@ -77,17 +77,8 @@ static void draw_menu(BadUsbApp* bad_usb) {
 
     variable_item_list_add(var_item_list, "Keyboard Layout (global)", 0, NULL, NULL);
 
-#ifdef FURI_PORT_TEMBED
-    const uint8_t connections = 1; /* no Bluetooth yet */
-#else
-    const uint8_t connections = 2;
-#endif
     item = variable_item_list_add(
-        var_item_list,
-        "Connection",
-        connections,
-        bad_usb_scene_config_connection_callback,
-        bad_usb);
+        var_item_list, "Connection", 2, bad_usb_scene_config_connection_callback, bad_usb);
     variable_item_set_current_value_index(item, bad_usb->interface == BadUsbHidInterfaceBle);
     variable_item_set_current_value_text(
         item, bad_usb->interface == BadUsbHidInterfaceBle ? "BLE" : "USB");
