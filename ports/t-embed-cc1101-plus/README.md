@@ -78,6 +78,12 @@ Common screens do not need push and turn: in dialogs turning selects a button an
 settings a push starts and ends changing a value, on the keyboard turning walks through all keys, and
 main menus with one row turn sideways.
 
+## LED ring
+
+Settings -> LCD and Notifications: "LED Ring" is off or a color, "LED Brightness" has ten steps. The ring
+shows that color steadily and never blinks. Notifications and charging do not change it, unlike the status
+LED of the Flipper.
+
 ## Sub-GHz region
 
 The radio only receives until a region is set. Choose the one you are in with the CLI command `region`,

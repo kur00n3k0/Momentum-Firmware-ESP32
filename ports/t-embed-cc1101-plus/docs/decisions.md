@@ -30,6 +30,7 @@ Phase 0 decisions. The measurements behind them are in [`bringup.md`](bringup.md
 | 23 | NFC | Replace `lib/nfc/nfc.c`, not the HAL below it. Raw frames with `InCommunicateThru` | Protocols, app and parsers stay shared. The register interface of the ST25R3916 can not be imitated |
 | 24 | NFC emulation | Only what the chip can really do, the rest is hidden in the menus | See below |
 | 25 | Encrypted keys | Protocols that need the key store of the Flipper, and U2F, are left out | The keys are in the Flipper's secure enclave |
+| 26 | LED ring | Off or one steady color from the settings, no status LED. Red, green, blue and blinking of `furi_hal_light` do nothing | Wanted by the user. Eight blinking LEDs are too much |
 
 ## 3: single core
 

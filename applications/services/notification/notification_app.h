@@ -44,7 +44,27 @@ typedef struct {
     uint32_t display_off_delay_ms;
     int8_t contrast;
     bool vibro_on;
+#ifdef FURI_PORT_TEMBED
+    /* Takes a byte that was padding and always 0, so older files stay valid */
+    uint8_t led_ring_color; /**< index in notification_led_ring_colors, 0 is off */
+#endif
 } NotificationSettings;
+
+#ifdef FURI_PORT_TEMBED
+typedef struct {
+    const char* name;
+    uint8_t red;
+    uint8_t green;
+    uint8_t blue;
+} NotificationLedRingColor;
+
+#define NOTIFICATION_LED_RING_COLOR_COUNT 10
+extern const NotificationLedRingColor
+    notification_led_ring_colors[NOTIFICATION_LED_RING_COLOR_COUNT];
+
+/* The lowest value of the setting. Off is a color, not a brightness. */
+#define NOTIFICATION_LED_RING_BRIGHTNESS_MIN 0.1f
+#endif
 
 struct NotificationApp {
     FuriMessageQueue* queue;
@@ -65,6 +85,11 @@ extern "C" {
 #endif
 
 void notification_message_save_settings(NotificationApp* app);
+
+#ifdef FURI_PORT_TEMBED
+/** Show color and brightness from the settings on the LED ring */
+void notification_led_ring_apply(NotificationApp* app);
+#endif
 
 #ifdef __cplusplus
 }

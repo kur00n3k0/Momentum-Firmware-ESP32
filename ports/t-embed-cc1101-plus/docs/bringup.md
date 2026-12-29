@@ -145,5 +145,9 @@ The first run of `test_subghz` keyed the transmitter at 433.92 MHz for less than
 - Names are misleading: `NfcIso14443aShortFrameSensReq` is sent as WUPA (`52`) and `AllReqa` as REQA (`26`).
 - The board makes noise of its own around 312 MHz, 12 times the crystal of the CC1101. It is just
   above the default trigger of the frequency analyzer.
-- An LED ring that stays dark can be the setting "LED Brightness".
+- **The LED ring showed wrong colors or did not go out.** Red, green and blue were sent as three frames
+  without the pause of 280 us after which WS2812 LEDs accept a new one, so they ignored the later frames.
+  The buffer also had to be refilled every 29 us by an interrupt. Now there is one frame per color, with
+  the pause in front, sent by DMA from a buffer that holds all of it.
+- An LED ring that stays dark is the setting "LED Ring", which is off by default.
 - The smoke test in QEMU fails when the computer is overloaded: a delay of 20 ms takes too long there.

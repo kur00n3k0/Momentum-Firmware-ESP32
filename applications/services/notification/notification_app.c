@@ -10,6 +10,9 @@
 #include "notification.h"
 #include "notification_messages.h"
 #include "notification_app.h"
+#ifdef FURI_PORT_TEMBED
+#include <furi_hal_light_tembed.h>
+#endif
 
 #define TAG "NotificationSrv"
 
@@ -423,13 +426,62 @@ static void
     }
 }
 
+#ifdef FURI_PORT_TEMBED
+_Static_assert(sizeof(NotificationSettings) == 24, "Saved settings would be lost");
+
+/* Mixed for WS2812 LEDs, their green and blue are stronger than on a display */
+const NotificationLedRingColor notification_led_ring_colors[NOTIFICATION_LED_RING_COLOR_COUNT] = {
+    {"OFF", 0, 0, 0},
+    {"White", 255, 220, 180},
+    {"Red", 255, 0, 0},
+    {"Orange", 255, 80, 0},
+    {"Yellow", 255, 170, 0},
+    {"Green", 0, 255, 0},
+    {"Cyan", 0, 255, 180},
+    {"Blue", 0, 0, 255},
+    {"Purple", 140, 0, 255},
+    {"Pink", 255, 0, 100},
+};
+
+/* Of 255. Eight LEDs are bright and draw about 0.1 A at the upper limit. Below the lower one
+ * there are too few steps left to mix colors. */
+#define LED_RING_LEVEL_MIN (4.0f)
+#define LED_RING_LEVEL_MAX (64.0f)
+
+void notification_led_ring_apply(NotificationApp* app) {
+    furi_check(app);
+
+    /* Squared: the eye sees the steps of small values much better */
+    const float setting =
+        CLAMP(app->settings.led_brightness, 1.0f, NOTIFICATION_LED_RING_BRIGHTNESS_MIN);
+    const float position = (setting - NOTIFICATION_LED_RING_BRIGHTNESS_MIN) /
+                           (1.0f - NOTIFICATION_LED_RING_BRIGHTNESS_MIN);
+    const float level =
+        LED_RING_LEVEL_MIN + (LED_RING_LEVEL_MAX - LED_RING_LEVEL_MIN) * position * position;
+
+    const NotificationLedRingColor* color =
+        &notification_led_ring_colors[app->settings.led_ring_color];
+    furi_hal_light_ring_set(
+        color->red * level / 255.0f + 0.5f,
+        color->green * level / 255.0f + 0.5f,
+        color->blue * level / 255.0f + 0.5f);
+}
+#endif
+
 static bool notification_load_settings(NotificationApp* app) {
-    return saved_struct_load(
+    bool loaded = saved_struct_load(
         NOTIFICATION_SETTINGS_PATH,
         &app->settings,
         sizeof(NotificationSettings),
         NOTIFICATION_SETTINGS_MAGIC,
         NOTIFICATION_SETTINGS_VERSION);
+#ifdef FURI_PORT_TEMBED
+    if(app->settings.led_ring_color >= NOTIFICATION_LED_RING_COLOR_COUNT) {
+        app->settings.led_ring_color = 0;
+    }
+    notification_led_ring_apply(app);
+#endif
+    return loaded;
 }
 
 static bool notification_save_settings(NotificationApp* app) {
