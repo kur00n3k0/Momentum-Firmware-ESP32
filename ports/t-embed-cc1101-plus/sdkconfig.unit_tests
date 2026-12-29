@@ -1,0 +1,4 @@
+# Overlay: unit tests in the firmware, without radio transmission
+CONFIG_TEMBED_UNIT_TESTS=y
+# Some tests keep the processor busy for longer
+CONFIG_ESP_TASK_WDT_INIT=n

@@ -24,6 +24,13 @@ Phase 0 decisions. The measurements behind them are in [`bringup.md`](bringup.md
 | 18 | USB input | Receive interrupt off while the CLI is busy | The ESP-IDF driver drops data when its buffer is full. Now the host waits |
 | 19 | Hidden options | RGB backlight, VGM and the certificates of the Flipper | They do not apply to this board |
 
+| 20 | Sub-GHz signals | Reception with MCPWM capture, transmission with RMT | The receiver of the RMT ends at 32 ms of silence and can not deliver edges one by one |
+| 21 | Region | No default, chosen with the CLI command `region` | The Flipper gets it from the mobile app. Without a region nothing is transmitted |
+| 22 | USB devices | Own driver for the USB core below `libusb_stm32`, not TinyUSB | The ESP32-S3 has the same core as some STM32. All descriptors and classes of Momentum work unchanged |
+| 23 | NFC | Replace `lib/nfc/nfc.c`, not the HAL below it. Raw frames with `InCommunicateThru` | Protocols, app and parsers stay shared. The register interface of the ST25R3916 can not be imitated |
+| 24 | NFC emulation | Only what the chip can really do, the rest is hidden in the menus | See below |
+| 25 | Encrypted keys | Protocols that need the key store of the Flipper, and U2F, are left out | The keys are in the Flipper's secure enclave |
+
 ## 3: single core
 
 Furi treats critical sections, the scheduler lock and disabled interrupts as system-wide locks. With
@@ -38,6 +45,22 @@ The price is that the second core idles. Revisit it if Sub-GHz timing or Wi-Fi/B
 Momentum relies on `malloc` returning zeroed memory and crashing instead of returning NULL. ESP-IDF
 drivers rely on the standard behaviour, for example by trying again elsewhere after NULL. The two are kept
 apart at compile time with a force-included header, not with a global replacement.
+
+## 24: NFC emulation
+
+In target mode the PN532 answers the selection itself and hands over the frames after it:
+
+- The first byte of the UID is fixed to `08` and there are always four bytes. An emulation that shall only
+  show a UID is useless with that.
+- It checks and adds parity and CRC. Mifare Classic encrypts the parity bits, so it can not be emulated,
+  and neither can nonces be collected from a reader.
+- Answers of four bits are impossible. A missing NAK looks like an error to the reader as well, but writes
+  to an emulated tag fail without the ACK.
+- It also answers FeliCa readers unless the mode detector is switched off (`ModeDetOff`, register 0x6301).
+  Phones then took the board for a FeliCa card and never asked for the emulated one.
+
+On the I2C bus the chip does not acknowledge its address for a moment after it accepted a command. Writes
+are repeated for this reason, without that an abort got lost.
 
 ## Known deviations from the Flipper
 

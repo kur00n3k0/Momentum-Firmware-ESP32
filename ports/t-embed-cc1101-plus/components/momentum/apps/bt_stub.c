@@ -25,3 +25,8 @@ void bt_open_rpc_connection(Bt* bt) {
 void bt_close_rpc_connection(Bt* bt) {
     UNUSED(bt);
 }
+
+bool bt_profile_restore_default(Bt* bt) {
+    UNUSED(bt);
+    return false;
+}

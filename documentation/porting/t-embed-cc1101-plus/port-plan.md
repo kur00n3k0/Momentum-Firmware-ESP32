@@ -1,6 +1,6 @@
 # Port plan — Momentum on the T-Embed CC1101 Plus
 
-**Status:** design proposal. No port code exists yet.
+**Status:** phases 0 to 6 are implemented. Where the code differs from this plan, `ports/t-embed-cc1101-plus/docs/decisions.md` is right.
 **Companion documents:** [`README.md`](README.md), [`hardware.md`](hardware.md), [`bruce-case-study.md`](bruce-case-study.md).
 
 ## 1. Goals, non-goals, and success criteria
@@ -818,6 +818,8 @@ Durations assume one experienced engineer full time. Each phase has an exit gate
 - Enable the Sub-GHz app and its CLI.
 - Compare RX/TX with Flipper and known remotes; test hopping and scanning.
 
+**Status:** implemented 2026-12-29. Checked in loopback only, there were no remotes. Transmission and the antenna switch are open, see `ports/t-embed-cc1101-plus/docs/bringup.md`.
+
 **Exit gate:** 315/433/868/915 MHz receive and transmit work; captures match; no bus deadlocks.
 
 ### Phase 5 — IR and USB (3–4 weeks)
@@ -827,6 +829,8 @@ Durations assume one experienced engineer full time. Each phase has an exit gate
 - RMT IR TX/RX; port `furi_hal_infrared`; enable the IR app.
 - TinyUSB CDC and HID; enable BadUSB; U2F if feasible.
 - CLI and RPC over CDC.
+
+**Status:** implemented 2026-12-29, without TinyUSB and U2F. A real remote and Windows are open, see `ports/t-embed-cc1101-plus/docs/bringup.md`.
 
 **Exit gate:** record/replay a known remote; BadUSB types a script; CLI/RPC work on Linux and Windows.
 
@@ -839,6 +843,8 @@ Durations assume one experienced engineer full time. Each phase has an exit gate
 - `.nfc` file integration; basic emulation.
 - Feature-gate unsupported scenes; document limits.
 - Test with real cards.
+
+**Status:** implemented 2026-12-29. Writing to cards is open, see `ports/t-embed-cc1101-plus/docs/bringup.md`.
 
 **Exit gate:** read/write/emulate the documented subset; no I²C lockups; power service remains responsive.
 

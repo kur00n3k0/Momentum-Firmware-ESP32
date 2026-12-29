@@ -3,9 +3,10 @@
 ESP-IDF project for the ESP32-S3 port. Background, hardware facts and the overall plan are in
 [`documentation/porting/t-embed-cc1101-plus`](../../documentation/porting/t-embed-cc1101-plus/README.md).
 
-**Status: Phase 3.** The desktop, menus, settings, archive, lock screen, asset packs, sound and LEDs work
-on the board. The radios, infrared, NFC, Bluetooth, USB devices other than the serial port, and external
-apps (`.fap`) do not yet. Opening a file that needs one of them shows "App Not Found".
+**Status: Phase 6.** Besides the desktop, menus, settings, archive, asset packs, sound and LEDs, the
+Sub-GHz, Infrared, NFC and Bad KB apps work on the board, and the RPC protocol over USB. Sub-GHz and
+infrared were tested with loopbacks and reflections only, not with real remotes. Bluetooth, the nRF24,
+U2F and external apps (`.fap`) are missing. Opening a file that needs one of them shows "App Not Found".
 See [`docs/decisions.md`](docs/decisions.md) and [`docs/bringup.md`](docs/bringup.md).
 
 ## Setup
@@ -34,6 +35,7 @@ one first.
 | --- | --- |
 | `board` | The firmware |
 | `board+overlay` | The firmware, but writes to the microSD card stay in RAM and are lost at restart (up to 2 MB) |
+| `board+unit_tests` | The firmware with the unit tests, see below |
 | `hwdiag` | Hardware diagnostics for Phase 0 |
 | `smoke` | Furi smoke test, repeated for one hour |
 | `smoke+qemu+quick` | Smoke test for the emulator, 45 s |
@@ -75,6 +77,44 @@ The firmware writes to the card: it converts old settings in `/ext/.int` at the 
 Common screens do not need push and turn: in dialogs turning selects a button and pushing presses it, in
 settings a push starts and ends changing a value, on the keyboard turning walks through all keys, and
 main menus with one row turn sideways.
+
+## Sub-GHz region
+
+The radio only receives until a region is set. Choose the one you are in with the CLI command `region`,
+the choice survives restarts. It decides which frequencies may be transmitted on.
+
+## NFC
+
+The PN532 is not the chip of the Flipper, so the app offers less:
+
+| | |
+| --- | --- |
+| Reading | ISO14443A cards: Mifare Classic with dictionary, Ultralight, NTAG, DESFire, bank cards and so on. No type B, FeliCa or ISO15693 |
+| Writing | Offered for Mifare Classic, Ultralight, NTAG and Type 4, **not tested** |
+| Emulation | NTAG/Ultralight and Type 4, read only. The UID always has four bytes and starts with `08`, the emulation screen shows it. No Mifare Classic, no "Emulate UID", no "Extract MFC Keys" |
+
+Readers that check the UID do not accept an emulated card.
+
+## Unit tests
+
+```sh
+tools/build.sh board+unit_tests -p /dev/ttyACM0 flash
+ninja -C build/board+unit_tests resources
+tools/sd_sync.py /dev/ttyACM0 build/board+unit_tests/resources /ext --backup replaced-files
+tools/cli.py /dev/ttyACM0 "unit_tests test_nfc"
+```
+
+Besides those of Momentum there are `test_loopback` (Sub-GHz without radio), `test_loopback_ir`,
+`test_usb` and `test_nfc`. The ones that fail for reasons outside of the port are listed in
+[`docs/bringup.md`](docs/bringup.md).
+
+## Good to know
+
+- After `exit` in the CLI there is no new prompt until the USB cable has been plugged in again. The
+  serial port of the ESP32-S3 does not tell the firmware that a program has opened it.
+- While Bad KB runs, the board is a keyboard and the serial port is gone. It returns afterwards.
+- The shortcut "Left" on the desktop opens the clock app, which is not included. Set another one in
+  the settings of the desktop.
 
 ## After a crash
 

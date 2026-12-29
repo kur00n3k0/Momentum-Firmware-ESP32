@@ -99,3 +99,51 @@ All on the board, 2026-12-29, with the card that came with it (2 GB, data of ano
   blocks, 290 KB/s in blocks of 4 KB. Unpacking 688 files took 7 minutes.
 - `input send <key> short` already includes press and release. Sending those as well leaves screens
   waiting for a release.
+
+## Phase 4 to 6 exit gates
+
+On the board, 2026-12-29. There were no remotes to test with, and nothing was written to NFC cards.
+
+| Check | How | Result |
+| --- | --- | --- |
+| Sub-GHz signals | `test_loopback`: 7 recordings sent and decoded again, radio off | Pass |
+| Sub-GHz reception under load | 50 us pulses while the card and the screen are busy | Pass: none of about 100000 edges lost |
+| Sub-GHz app | All screens. Noise -103 dBm at 433, 868 and 915 MHz | Pass |
+| Sub-GHz with real remotes, transmission, antenna switch | | **Not done** |
+| Infrared | `test_loopback_ir`: 14 protocols, received through a reflection of the own LED | Pass |
+| Infrared with a real remote | | **Not done** |
+| Bad KB | A script of four lines on Linux, read back by the user | Pass |
+| RPC over USB | Ping, device info, file list, end of session, on Linux | Pass. qFlipper does not know the USB ID |
+| Windows | | **Not done** |
+| NFC bus shared with the gauge | `test_nfc`: 630 frames and 1620 gauge readings in 5 s | Pass: no errors, longest gauge reading below 20 ms. Only the first run with a card had 12 errors and 278 ms, cause unknown, not seen again in more than 10 runs |
+| Mifare Classic 1K | Blank card, app with dictionary | Pass: 32 keys, 16 sectors, 3 s, saved |
+| Bank card | Type only | Pass: recognized as EMV 38 of 38 times while on the antenna |
+| Emulation of an NTAG216 | Phone with NFC Tools | Pass: shows the link, answers after 6 ms |
+| Emulation of a Type 4 tag | Phone, test code only | The phone selects the NDEF application. **Not tried in the app** |
+| Writing to a card | | **Not done** |
+
+### Transmission by a unit test
+
+The first run of `test_subghz` keyed the transmitter at 433.92 MHz for less than a second.
+`subghz_hal_async_tx_test` uses the real radio. In this port it runs in loopback since then.
+
+### Unit tests that fail for other reasons
+
+| Test | Reason |
+| --- | --- |
+| `test_subghz`: Acurite 592TXR | The protocol is not registered in Momentum |
+| `test_subghz`: encoders of LinearDelta3, Legrand, Marantec24, Revers RB2 | Fail in the same way when the shared code runs on a PC |
+| `test_subghz`: random signals | Expects a number that depends on the list of protocols, not examined further |
+| `test_dialogs_file_browser_options` | The structure has one more field than the test expects |
+| `test_rpc`: rename | Expects another error code than the shared code returns |
+| `test_infrared`: projectors | Opens `projector.ir`, the file is called `projectors.ir` |
+
+### Found on the way
+
+- **The NFC scanner of the CLI crashed with bank cards.** `nfc_cli_format.c` had no name for EMV. Reading
+  address 0 goes unnoticed on the Flipper. The entry is a change for the Flipper build too.
+- Names are misleading: `NfcIso14443aShortFrameSensReq` is sent as WUPA (`52`) and `AllReqa` as REQA (`26`).
+- The board makes noise of its own around 312 MHz, 12 times the crystal of the CC1101. It is just
+  above the default trigger of the frequency analyzer.
+- An LED ring that stays dark can be the setting "LED Brightness".
+- The smoke test in QEMU fails when the computer is overloaded: a delay of 20 ms takes too long there.

@@ -8,6 +8,7 @@
 #include <flipper_application/flipper_application.h>
 #include <furi.h>
 #include <furi_hal_display.h>
+#include <linked_apps.h>
 
 #include <esp_core_dump.h>
 #include <esp_system.h>
@@ -117,6 +118,11 @@ void cli_tembed_on_system_start(void) {
 
 #define CLI_PLUGIN_ADD(name) cli_tembed_add_plugin(registry, cli_##name##_ep());
     CLI_PLUGINS(CLI_PLUGIN_ADD)
+    for(size_t i = 0; i < LINKED_PLUGINS_COUNT; i++) {
+        if(strncmp(LINKED_PLUGINS[i].appid, "cli_", strlen("cli_")) == 0) {
+            cli_tembed_add_plugin(registry, LINKED_PLUGINS[i].entry_point());
+        }
+    }
     cli_registry_add_command(
         registry, "screen", CliCommandFlagParallelSafe, cli_command_screen, NULL);
 

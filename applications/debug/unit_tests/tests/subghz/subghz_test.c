@@ -9,6 +9,9 @@
 #include <flipper_format/flipper_format_i.h>
 #include <lib/subghz/devices/devices.h>
 #include <lib/subghz/devices/cc1101_configs.h>
+#ifdef FURI_PORT_TEMBED
+#include <furi_hal_subghz_tembed.h>
+#endif
 
 #define TAG "SubGhzTest"
 
@@ -346,6 +349,10 @@ bool subghz_hal_async_tx_test_run(SubGhzHalAsyncTxTestType type) {
 }
 
 MU_TEST(subghz_hal_async_tx_test) {
+#ifdef FURI_PORT_TEMBED
+    // Same code path, but the radio stays off
+    furi_hal_subghz_set_loopback(true);
+#endif
     mu_assert(
         subghz_hal_async_tx_test_run(SubGhzHalAsyncTxTestTypeNormal),
         "Test furi_hal_async_tx normal");
@@ -367,6 +374,9 @@ MU_TEST(subghz_hal_async_tx_test) {
     mu_assert(
         subghz_hal_async_tx_test_run(SubGhzHalAsyncTxTestTypeResetEnd),
         "Test furi_hal_async_tx reset end");
+#ifdef FURI_PORT_TEMBED
+    furi_hal_subghz_set_loopback(false);
+#endif
 }
 
 //test decoders

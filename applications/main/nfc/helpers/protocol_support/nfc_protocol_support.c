@@ -226,6 +226,16 @@ bool nfc_protocol_support_has_feature(
     furi_assert(context);
 
     NfcApp* instance = context;
+#ifdef FURI_PORT_TEMBED
+    /* The PN532 can not choose the UID, and only answers with whole bytes and correct parity */
+    feature &= ~NfcProtocolFeatureEmulateUid;
+    if(protocol != NfcProtocolMfUltralight && protocol != NfcProtocolType4Tag) {
+        feature &= ~NfcProtocolFeatureEmulateFull;
+    }
+    if(!nfc_protocol_has_parent(protocol, NfcProtocolIso14443_3a)) {
+        feature &= ~NfcProtocolFeatureWrite;
+    }
+#endif
     return nfc_protocol_support_get(protocol, instance)->features & feature;
 }
 
@@ -803,6 +813,15 @@ static void nfc_protocol_support_scene_emulate_on_enter(NfcApp* instance) {
                 nfc_device_get_name(instance->nfc_device, NfcDeviceNameTypeFull));
             furi_string_replace_str(temp_str, "Mifare", "MIFARE");
         }
+#ifdef FURI_PORT_TEMBED
+        /* The PN532 sets the first byte and always uses four */
+        size_t uid_len;
+        const uint8_t* uid = nfc_device_get_uid(instance->nfc_device, &uid_len);
+        if(uid_len >= 3) {
+            uid += uid_len - 3;
+            furi_string_cat_printf(temp_str, "\n08 %02X %02X %02X", uid[0], uid[1], uid[2]);
+        }
+#endif
     }
 
     widget_add_text_box_element(

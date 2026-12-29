@@ -7,9 +7,9 @@
 #include <furi_hal_random.h>
 #include <core/check.h>
 
-#include <esp_cpu.h>
 #include <esp_random.h>
 #include <esp_rom_sys.h>
+#include <esp_timer.h>
 
 void furi_hal_cortex_init_early(void) {
 }
@@ -22,17 +22,25 @@ uint32_t furi_hal_cortex_instructions_per_microsecond(void) {
     return esp_rom_get_cpu_ticks_per_us();
 }
 
+/* Counts microseconds. The cycle counter would overflow after 17 s at 240 MHz, shorter than what
+ * callers may ask for. */
+
+static uint32_t furi_hal_cortex_timer_now(void) {
+    return (uint32_t)esp_timer_get_time();
+}
+
 FuriHalCortexTimer furi_hal_cortex_timer_get(uint32_t timeout_us) {
-    furi_check(timeout_us < (UINT32_MAX / furi_hal_cortex_instructions_per_microsecond()));
+    furi_check(timeout_us < UINT32_MAX);
 
     return (FuriHalCortexTimer){
-        .start = esp_cpu_get_cycle_count(),
-        .value = furi_hal_cortex_instructions_per_microsecond() * timeout_us,
+        .start = furi_hal_cortex_timer_now(),
+        /* The current microsecond has partly passed already */
+        .value = timeout_us ? timeout_us + 1 : 0,
     };
 }
 
 bool furi_hal_cortex_timer_is_expired(FuriHalCortexTimer cortex_timer) {
-    return !((esp_cpu_get_cycle_count() - cortex_timer.start) < cortex_timer.value);
+    return !((furi_hal_cortex_timer_now() - cortex_timer.start) < cortex_timer.value);
 }
 
 void furi_hal_cortex_timer_wait(FuriHalCortexTimer cortex_timer) {

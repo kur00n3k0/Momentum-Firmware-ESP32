@@ -66,10 +66,20 @@ NfcProtocol nfc_detected_protocols_get_protocol(NfcDetectedProtocols* instance, 
 void nfc_detected_protocols_fill_all_protocols(NfcDetectedProtocols* instance) {
     furi_assert(instance);
 
+#ifdef FURI_PORT_TEMBED
+    /* The PN532 layer only has ISO14443A */
+    instance->protocols_detected_num = 0;
+    for(uint32_t i = 0; i < NfcProtocolNum; i++) {
+        if(i == NfcProtocolIso14443_3a || nfc_protocol_has_parent(i, NfcProtocolIso14443_3a)) {
+            instance->protocols_detected[instance->protocols_detected_num++] = i;
+        }
+    }
+#else
     instance->protocols_detected_num = NfcProtocolNum;
     for(uint32_t i = 0; i < NfcProtocolNum; i++) {
         instance->protocols_detected[i] = i;
     }
+#endif
 }
 
 NfcProtocol nfc_detected_protocols_get_selected(NfcDetectedProtocols* instance) {

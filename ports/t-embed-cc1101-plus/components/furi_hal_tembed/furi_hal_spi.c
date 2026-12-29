@@ -118,12 +118,20 @@ bool furi_hal_spi_bus_trx(
     /* The transfer cannot hang, its clock comes from here */
     UNUSED(timeout);
 
-    spi_transaction_t transaction = {
-        .length = size * 8,
-        .tx_buffer = tx_buffer,
-        .rx_buffer = rx_buffer,
-    };
-    return spi_device_polling_transmit(handle->device->spi, &transaction) == ESP_OK;
+    spi_transaction_t transaction = {.length = size * 8};
+    if(size > sizeof(transaction.tx_data)) {
+        transaction.tx_buffer = tx_buffer;
+        transaction.rx_buffer = rx_buffer;
+        return spi_device_polling_transmit(handle->device->spi, &transaction) == ESP_OK;
+    }
+
+    /* Access to a register. Small buffers on the stack are not aligned for DMA, the driver
+     * would allocate a copy each time. */
+    transaction.flags = SPI_TRANS_USE_TXDATA | SPI_TRANS_USE_RXDATA;
+    if(tx_buffer) memcpy(transaction.tx_data, tx_buffer, size);
+    if(spi_device_polling_transmit(handle->device->spi, &transaction) != ESP_OK) return false;
+    if(rx_buffer) memcpy(rx_buffer, transaction.rx_data, size);
+    return true;
 }
 
 bool furi_hal_spi_bus_rx(

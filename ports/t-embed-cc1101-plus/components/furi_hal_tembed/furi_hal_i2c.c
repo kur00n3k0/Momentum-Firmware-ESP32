@@ -6,8 +6,13 @@
 
 #define TAG "FuriHalI2c"
 
-/* 100 kHz because the PN532 shares the bus */
-#define I2C_CLOCK_HZ (100 * 1000)
+/* The gauge and unknown modules on the Qwiic port get the slow clock. Every NFC frame takes
+ * several transfers, so that is as fast as the PN532 can. */
+#define I2C_CLOCK_HZ       (100 * 1000)
+#define I2C_CLOCK_PN532_HZ (400 * 1000)
+
+/* The PN532 stretches the clock while it is busy with a card, in microseconds */
+#define I2C_CLOCK_STRETCH_MAX (10000)
 
 /* PN532, gauge, charger and a few modules on the Qwiic port */
 #define I2C_MAX_DEVICES (8)
@@ -79,7 +84,9 @@ static i2c_master_dev_handle_t furi_hal_i2c_device(FuriHalI2cBus* bus, uint8_t a
     const i2c_device_config_t config = {
         .dev_addr_length = I2C_ADDR_BIT_LEN_7,
         .device_address = address >> 1,
-        .scl_speed_hz = I2C_CLOCK_HZ,
+        .scl_speed_hz = (address >> 1) == BOARD_I2C_ADDR_PN532 ? I2C_CLOCK_PN532_HZ :
+                                                                I2C_CLOCK_HZ,
+        .scl_wait_us = I2C_CLOCK_STRETCH_MAX,
     };
     if(i2c_master_bus_add_device(bus->bus, &config, &bus->devices[slot].device) != ESP_OK) {
         bus->devices[slot].device = NULL;

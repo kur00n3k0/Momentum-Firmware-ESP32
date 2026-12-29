@@ -3,6 +3,7 @@
  * Order of initialization, the counterpart of targets/f7/furi_hal/furi_hal.c
  */
 #include <furi_hal.h>
+#include <pn532.h>
 
 #define TAG "FuriHal"
 
@@ -37,6 +38,8 @@ void furi_hal_init(void) {
     furi_hal_region_init();
     furi_hal_speaker_init();
     furi_hal_power_init();
+    furi_hal_subghz_init();
+    pn532_init();
     furi_hal_vibro_init();
 
     FURI_LOG_I(TAG, "Init OK");

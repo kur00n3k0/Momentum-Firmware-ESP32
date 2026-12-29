@@ -23,7 +23,13 @@ const GpioPin gpio_cc1101_g0 = {.pin = BOARD_PIN_CC1101_GDO0};
 const GpioPin gpio_infrared_rx = {.pin = BOARD_PIN_IR_RX};
 const GpioPin gpio_infrared_tx = {.pin = BOARD_PIN_IR_TX};
 
+const GpioPin gpio_nfc_reset = {.pin = BOARD_PIN_PN532_RST};
+const GpioPin gpio_nfc_irq = {.pin = BOARD_PIN_PN532_IRQ};
+
 const GpioPin gpio_periph_power = {.pin = BOARD_PIN_PWR_EN};
+
+const GpioPin gpio_ibutton = {.pin = FURI_HAL_GPIO_PIN_NC};
+const GpioPin gpio_speaker = {.pin = FURI_HAL_GPIO_PIN_NC};
 
 const InputPin input_pins[] = {
     {.gpio = &gpio_button_up, .key = InputKeyUp, .inverted = true, .name = "Up"},
@@ -50,6 +56,10 @@ void furi_hal_resources_init_early(void) {
         furi_hal_gpio_init_simple(chip_selects[i], GpioModeOutputPushPull);
         furi_hal_gpio_write(chip_selects[i], true);
     }
+
+    /* The infrared LED stays dark */
+    furi_hal_gpio_write(&gpio_infrared_tx, false);
+    furi_hal_gpio_init_simple(&gpio_infrared_tx, GpioModeOutputPushPull);
 
     furi_hal_gpio_write(&gpio_nrf24_ce, false);
     furi_hal_gpio_init_simple(&gpio_nrf24_ce, GpioModeOutputPushPull);

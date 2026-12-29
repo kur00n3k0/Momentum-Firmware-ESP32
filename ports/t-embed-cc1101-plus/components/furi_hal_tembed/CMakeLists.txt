@@ -10,6 +10,7 @@ if(CONFIG_TEMBED_APP_FIRMWARE)
         "furi_hal_display.c"
         "furi_hal_flash.c"
         "furi_hal_i2c.c"
+        "furi_hal_infrared.c"
         "furi_hal_light.c"
         "furi_hal_power.c"
         "furi_hal_resources.c"
@@ -18,9 +19,15 @@ if(CONFIG_TEMBED_APP_FIRMWARE)
         "furi_hal_speaker.c"
         "furi_hal_spi.c"
         "furi_hal_stubs.c"
+        "furi_hal_subghz.c"
         "furi_hal_usb.c"
         "furi_hal_version.c"
-        "u8g2_glue.c")
+        "pn532.c"
+        "u8g2_glue.c"
+        "usbd_esp32s3_otgfs.c"
+        "${MOMENTUM_ROOT}/targets/f7/furi_hal/furi_hal_usb_hid.c"
+        "${MOMENTUM_ROOT}/lib/libusb_stm32/src/usbd_core.c"
+        "${MOMENTUM_ROOT}/lib/drivers/cc1101.c")
 else()
     list(APPEND SRCS "furi_hal_minimal.c")
 endif()
@@ -37,6 +44,7 @@ idf_component_register(
         "${MOMENTUM_ROOT}/lib/libusb_stm32/inc"
         "${MOMENTUM_ROOT}/lib/toolbox"
         "${MOMENTUM_ROOT}/lib/datetime"
+        "${MOMENTUM_ROOT}/lib/drivers"
         "${MOMENTUM_ROOT}"
     PRIV_REQUIRES
         furi
@@ -44,8 +52,10 @@ idf_component_register(
         app_update
         bootloader_support
         esp_driver_gpio
+        esp_driver_gptimer
         esp_driver_i2c
         esp_driver_i2s
+        esp_driver_mcpwm
         esp_driver_rmt
         esp_driver_sdspi
         esp_driver_spi
@@ -55,10 +65,14 @@ idf_component_register(
         esp_rom
         esp_timer
         nvs_flash
-        sdmmc)
+        sdmmc
+        usb)
 
 momentum_component(${COMPONENT_LIB})
 
 # Register layouts made of enum bit fields, see there. Not for files that include ESP-IDF
 # headers, their structures would change too.
-set_source_files_properties("bq25896_tembed.c" PROPERTIES COMPILE_OPTIONS "-fshort-enums")
+set_source_files_properties(
+    "bq25896_tembed.c"
+    "${MOMENTUM_ROOT}/lib/drivers/cc1101.c"
+    PROPERTIES COMPILE_OPTIONS "-fshort-enums")

@@ -156,6 +156,10 @@ def main() -> int:
     remote = f"{args.target}/{ARCHIVE}"
     start = time.monotonic()
     print(f"Sending {len(archive.getvalue()) // 1024} KB")
+    # Fails for folders that exist already
+    parts = args.target.strip("/").split("/")
+    for depth in range(1, len(parts)):
+        cli.run(f'storage mkdir "/{"/".join(parts[: depth + 1])}"')
     write_file(cli, remote, archive.getvalue())
     print(f"Unpacking, sent in {time.monotonic() - start:.0f} s")
     extract(cli, remote, args.target)

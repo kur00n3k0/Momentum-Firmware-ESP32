@@ -36,6 +36,7 @@ jobs:
       matrix:
         include:
           - variant: board
+          - variant: board+unit_tests
           - variant: hwdiag
           - variant: smoke+qemu+quick
             run: --expect "SMOKE PASS"

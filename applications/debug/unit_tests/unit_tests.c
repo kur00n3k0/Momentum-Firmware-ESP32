@@ -34,7 +34,12 @@ void unit_tests_on_system_start(void) {
         registry, "unit_tests", CliCommandFlagParallelSafe, unit_tests_cli, NULL);
     furi_record_close(RECORD_CLI);
 #endif
+#ifdef FURI_PORT_TEMBED
+    // Only on request, the tests are part of an otherwise normal firmware
+    UNUSED(unit_tests_thread);
+#else
     if(furi_hal_is_normal_boot()) {
         run_parallel(unit_tests_thread, NULL, 4 * 1024);
     }
+#endif
 }

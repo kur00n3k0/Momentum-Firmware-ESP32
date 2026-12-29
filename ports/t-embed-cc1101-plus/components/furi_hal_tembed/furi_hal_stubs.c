@@ -7,7 +7,6 @@
  */
 #include <furi_hal.h>
 #include <furi_hal_memory.h>
-#include <furi_hal_subghz.h>
 #include <ble_glue.h>
 
 /* There is no vibration motor */
@@ -88,16 +87,27 @@ bool furi_hal_crypto_enclave_verify(uint8_t* keys_nb, uint8_t* valid_keys_nb) {
     return true;
 }
 
-/* Sub-GHz: not ported yet, and nothing may transmit before the antenna switch is known */
-
-bool furi_hal_subghz_is_tx_allowed(uint32_t value) {
-    UNUSED(value);
+bool furi_hal_crypto_enclave_load_key(uint8_t slot, const uint8_t* iv) {
+    UNUSED(slot);
+    UNUSED(iv);
     return false;
 }
 
-bool furi_hal_subghz_is_frequency_valid(uint32_t value) {
-    /* Bands of the CC1101 */
-    return (value >= 281000000 && value <= 361000000) ||
-           (value >= 378000000 && value <= 481000000) ||
-           (value >= 749000000 && value <= 962000000);
+bool furi_hal_crypto_enclave_unload_key(uint8_t slot) {
+    UNUSED(slot);
+    return false;
+}
+
+bool furi_hal_crypto_encrypt(const uint8_t* input, uint8_t* output, size_t size) {
+    UNUSED(input);
+    UNUSED(output);
+    UNUSED(size);
+    return false;
+}
+
+bool furi_hal_crypto_decrypt(const uint8_t* input, uint8_t* output, size_t size) {
+    UNUSED(input);
+    UNUSED(output);
+    UNUSED(size);
+    return false;
 }

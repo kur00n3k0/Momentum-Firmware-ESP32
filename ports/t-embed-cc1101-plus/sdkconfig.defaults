@@ -39,9 +39,13 @@ CONFIG_FREERTOS_USE_TRACE_FACILITY=y
 CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y
 CONFIG_FREERTOS_CHECK_STACKOVERFLOW_CANARY=y
 
-# A starved idle task is a bug: panic instead of just printing about it
+# A starved idle task is a bug: panic instead of just printing about it. The time is long
+# because the Flipper has no such watchdog, and some applications calculate for a while.
 CONFIG_ESP_TASK_WDT_INIT=y
 CONFIG_ESP_TASK_WDT_PANIC=y
-CONFIG_ESP_TASK_WDT_TIMEOUT_S=5
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=30
 
 CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
+
+# For Mifare Ultralight C and FeliCa Lite-S cards
+CONFIG_MBEDTLS_DES_C=y

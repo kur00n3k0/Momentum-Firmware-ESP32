@@ -10,6 +10,10 @@ static inline bool furi_hal_gpio_is_virtual(const GpioPin* gpio) {
     return gpio->pin >= FURI_HAL_ENCODER_PIN_BASE;
 }
 
+static inline bool furi_hal_gpio_is_connected(const GpioPin* gpio) {
+    return gpio->pin != FURI_HAL_GPIO_PIN_NC;
+}
+
 void furi_hal_gpio_init_simple(const GpioPin* gpio, const GpioMode mode) {
     furi_hal_gpio_init(gpio, mode, GpioPullNo, GpioSpeedLow);
 }
@@ -67,6 +71,7 @@ void furi_hal_gpio_init(
 void furi_hal_gpio_add_int_callback(const GpioPin* gpio, GpioExtiCallback cb, void* ctx) {
     furi_check(gpio);
     furi_check(cb);
+    if(!furi_hal_gpio_is_connected(gpio)) return;
 
     if(furi_hal_gpio_is_virtual(gpio)) {
         furi_hal_encoder_pin_set_callback(gpio->pin, cb, ctx);
@@ -97,6 +102,7 @@ void furi_hal_gpio_disable_int_callback(const GpioPin* gpio) {
 
 void furi_hal_gpio_remove_int_callback(const GpioPin* gpio) {
     furi_check(gpio);
+    if(!furi_hal_gpio_is_connected(gpio)) return;
     if(furi_hal_gpio_is_virtual(gpio)) {
         furi_hal_encoder_pin_set_callback(gpio->pin, NULL, NULL);
         return;
@@ -105,10 +111,12 @@ void furi_hal_gpio_remove_int_callback(const GpioPin* gpio) {
 }
 
 void furi_hal_gpio_write(const GpioPin* gpio, const bool state) {
+    if(furi_hal_gpio_is_virtual(gpio)) return;
     gpio_set_level(gpio->pin, state);
 }
 
 bool furi_hal_gpio_read(const GpioPin* gpio) {
+    if(!furi_hal_gpio_is_connected(gpio)) return false;
     if(furi_hal_gpio_is_virtual(gpio)) return furi_hal_encoder_pin_read(gpio->pin);
     return gpio_get_level(gpio->pin) != 0;
 }

@@ -300,8 +300,8 @@ Momentum's power service also supports "insomnia" (prevent sleep), charge suppre
 - ISO/IEC 14443A and 14443B, FeliCa, and NFC-DEP (ISO18092) depending on firmware.
 - No ISO15693 (vicinity) support.
 - No 125 kHz LF support.
-- Mifare Classic authentication and read/write are possible through PN532 commands, but raw nonce collection for attacks such as mfkey32 may not be exposed.
-- Card emulation is limited to PN532 target mode; arbitrary UID/frame control is not equivalent to the ST25R3916.
+- Mifare Classic authentication and read/write are possible through PN532 commands, but raw nonce collection for attacks such as mfkey32 may not be exposed. Measured: the raw exchange works and exposes nonces when reading. Nonces from a reader are impossible.
+- Card emulation is limited to PN532 target mode; arbitrary UID/frame control is not equivalent to the ST25R3916. Measured: UID `08 xx xx xx`, whole bytes with correct parity only.
 - I²C host protocol adds latency; do not expect the same timing margins as the Flipper's SPI NFC front end.
 
 ### 7.4 Wi-Fi / BLE

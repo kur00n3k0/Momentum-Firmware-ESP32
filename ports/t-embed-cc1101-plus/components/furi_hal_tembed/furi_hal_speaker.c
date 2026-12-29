@@ -3,6 +3,7 @@
  * Tone generator on the I2S amplifier, in place of the Flipper's buzzer
  */
 #include <furi_hal_speaker.h>
+#include <furi_hal_speaker_tembed.h>
 #include <board_pins.h>
 
 #include <driver/i2s_std.h>
@@ -16,6 +17,14 @@
 /* A Flipper app at full volume is meant for a small buzzer, not for a 3 W amplifier */
 #define SPEAKER_MAX_AMPLITUDE (12000.0f)
 
+/* A digital signal has a fixed volume, received noise is loud enough at this one */
+#define SPEAKER_SIGNAL_AMPLITUDE (1500.0f)
+#define SPEAKER_SIGNAL_PULSES    (512)
+/* Keeps the sum of 32 bits far away from an overflow, longer pulses are inaudible anyway */
+#define SPEAKER_SIGNAL_MAX_US    (100000)
+/* Duration of a sample is not a whole number of microseconds, but one of quarters */
+#define SPEAKER_SAMPLE_QUARTERS  (4 * 1000 * 1000 / SPEAKER_SAMPLE_RATE)
+
 typedef struct {
     FuriMutex* mutex; /**< owner of the speaker */
     FuriSemaphore* wake;
@@ -24,6 +33,9 @@ typedef struct {
     volatile bool playing;
     volatile float frequency;
     volatile float volume;
+
+    volatile bool signal;
+    FuriStreamBuffer* pulses; /**< level in bit 31, duration in quarters of a microsecond */
 } FuriHalSpeaker;
 
 static FuriHalSpeaker furi_hal_speaker = {};
@@ -51,16 +63,60 @@ static void furi_hal_speaker_channel_open(void) {
     furi_check(i2s_channel_init_std_mode(furi_hal_speaker.channel, &config) == ESP_OK);
 }
 
+static int16_t samples[SPEAKER_FRAMES * 2];
+
+static void furi_hal_speaker_write(void) {
+    size_t written;
+    i2s_channel_write(furi_hal_speaker.channel, samples, sizeof(samples), &written, 100);
+}
+
+static void furi_hal_speaker_play_signal(void) {
+    uint32_t pulse = 0;
+    uint32_t remaining = 0; /* of the pulse */
+    float previous = 0;
+    float output = 0;
+
+    furi_stream_buffer_reset(furi_hal_speaker.pulses);
+    while(furi_hal_speaker.signal) {
+        for(size_t i = 0; i < SPEAKER_FRAMES; i++) {
+            /* Mean level during the sample. Without data the signal is taken as zero. */
+            int32_t sum = 0;
+            uint32_t need = SPEAKER_SAMPLE_QUARTERS;
+            while(need) {
+                if(remaining == 0) {
+                    if(furi_stream_buffer_receive(
+                           furi_hal_speaker.pulses, &pulse, sizeof(pulse), 0) != sizeof(pulse)) {
+                        break;
+                    }
+                    remaining = pulse & INT32_MAX;
+                    continue;
+                }
+                const uint32_t part = MIN(need, remaining);
+                sum += (pulse >> 31) ? (int32_t)part : -(int32_t)part;
+                need -= part;
+                remaining -= part;
+            }
+
+            /* High pass, a constant level is silence */
+            const float input = sum * (SPEAKER_SIGNAL_AMPLITUDE / SPEAKER_SAMPLE_QUARTERS);
+            output = input - previous + output * 0.99f;
+            previous = input;
+            samples[i * 2] = samples[i * 2 + 1] = (int16_t)output;
+        }
+        furi_hal_speaker_write();
+    }
+}
+
 static int32_t furi_hal_speaker_thread(void* context) {
     UNUSED(context);
-    static int16_t samples[SPEAKER_FRAMES * 2];
 
     while(true) {
         furi_semaphore_acquire(furi_hal_speaker.wake, FuriWaitForever);
-        if(!furi_hal_speaker.playing) continue;
+        if(!furi_hal_speaker.playing && !furi_hal_speaker.signal) continue;
 
         /* The amplifier switches itself off while there is no clock */
         i2s_channel_enable(furi_hal_speaker.channel);
+        if(furi_hal_speaker.signal) furi_hal_speaker_play_signal();
 
         float phase = 0;
         float amplitude = 0;
@@ -79,8 +135,7 @@ static int32_t furi_hal_speaker_thread(void* context) {
                 phase += step;
                 if(phase >= 1.0f) phase -= 1.0f;
             }
-            size_t written;
-            i2s_channel_write(furi_hal_speaker.channel, samples, sizeof(samples), &written, 100);
+            furi_hal_speaker_write();
         } while(playing);
 
         /* Let the fade out leave the DMA buffers */
@@ -95,6 +150,8 @@ void furi_hal_speaker_init(void) {
     furi_assert(furi_hal_speaker.mutex == NULL);
     furi_hal_speaker.mutex = furi_mutex_alloc(FuriMutexTypeNormal);
     furi_hal_speaker.wake = furi_semaphore_alloc(1, 0);
+    furi_hal_speaker.pulses =
+        furi_stream_buffer_alloc(SPEAKER_SIGNAL_PULSES * sizeof(uint32_t), sizeof(uint32_t));
     furi_hal_speaker_channel_open();
 
     furi_hal_speaker.thread =
@@ -136,6 +193,7 @@ void furi_hal_speaker_start(float frequency, float volume) {
         return;
     }
 
+    furi_hal_speaker.signal = false;
     furi_hal_speaker.frequency = CLAMP(frequency, SPEAKER_SAMPLE_RATE / 2.0f, 1.0f);
     furi_hal_speaker.volume = MIN(volume, 1.0f);
     furi_hal_speaker.playing = true;
@@ -154,4 +212,22 @@ void furi_hal_speaker_set_volume(float volume) {
 void furi_hal_speaker_stop(void) {
     furi_check(furi_hal_speaker_is_mine());
     furi_hal_speaker.playing = false;
+    furi_hal_speaker.signal = false;
+}
+
+void furi_hal_speaker_signal_start(void) {
+    furi_check(furi_hal_speaker_is_mine());
+    furi_hal_speaker.playing = false;
+    furi_hal_speaker.signal = true;
+    furi_semaphore_release(furi_hal_speaker.wake);
+}
+
+void furi_hal_speaker_signal_stop(void) {
+    furi_hal_speaker.signal = false;
+}
+
+void furi_hal_speaker_signal_push(bool level, uint32_t duration_us) {
+    if(!furi_hal_speaker.signal) return;
+    const uint32_t pulse = (level ? (1UL << 31) : 0) | (MIN(duration_us, SPEAKER_SIGNAL_MAX_US) * 4);
+    furi_stream_buffer_send(furi_hal_speaker.pulses, &pulse, sizeof(pulse), 0);
 }

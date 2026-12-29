@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.22)
+cmake_minimum_required(VERSION 3.27)
 
 get_filename_component(MOMENTUM_ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
 

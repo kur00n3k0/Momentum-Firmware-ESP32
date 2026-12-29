@@ -25,3 +25,8 @@ static const ElfApiInterface firmware_api_empty = {
 };
 
 const ElfApiInterface* const firmware_api_interface = &firmware_api_empty;
+
+/* Replaces applications/debug/unit_tests/unit_test_api_table.cpp, only used in builds with the
+ * unit tests */
+extern const ElfApiInterface* const unit_tests_api_interface;
+const ElfApiInterface* const unit_tests_api_interface = &firmware_api_empty;

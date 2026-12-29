@@ -128,11 +128,13 @@ uint8_t furi_hal_version_get_hw_connect(void) {
 }
 
 FuriHalVersionRegion furi_hal_version_get_hw_region(void) {
-    return FuriHalVersionRegionUnknown;
+    /* Nobody has programmed one into the device, and unlike "unknown", which allows all
+     * frequencies, this one waits for the user to choose. See apps/region_tembed.c. */
+    return FuriHalVersionRegionWorld;
 }
 
 const char* furi_hal_version_get_hw_region_name(void) {
-    return "R00";
+    return "R04";
 }
 
 FuriHalVersionRegion furi_hal_version_get_hw_region_otp(void) {

@@ -79,7 +79,15 @@ extern const GpioPin gpio_cc1101_g0;
 extern const GpioPin gpio_infrared_rx;
 extern const GpioPin gpio_infrared_tx;
 
+extern const GpioPin gpio_nfc_reset;
+extern const GpioPin gpio_nfc_irq;
+
 extern const GpioPin gpio_periph_power;
+
+/* Not connected. The Sub-GHz application selects one of them as the output for a copy of the
+ * received signal, furi_hal_subghz.c compares the pointers. */
+extern const GpioPin gpio_ibutton;
+extern const GpioPin gpio_speaker;
 
 void furi_hal_resources_init_early(void);
 

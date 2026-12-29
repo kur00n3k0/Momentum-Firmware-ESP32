@@ -44,6 +44,9 @@ typedef enum {
     GpioSpeedVeryHigh,
 } GpioSpeed;
 
+/** For pins of the Flipper without a counterpart. All functions ignore it. */
+#define FURI_HAL_GPIO_PIN_NC (0xFF)
+
 /** Gpio structure */
 typedef struct {
     uint8_t pin; /**< GPIO number, or a virtual pin, see furi_hal_encoder.h */

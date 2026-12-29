@@ -23,10 +23,22 @@ class Cli:
     def __init__(self, port, timeout):
         self.timeout = timeout
         # Leave DTR and RTS alone: clearing them one after the other looks like a reset
-        self.port = serial.Serial(port, 115200, timeout=0.01)
+        self.port = self.open_port(port)
         self.port.reset_input_buffer()
         self.port.write(b"\x03")  # Ctrl+C: drop whatever was typed before
         self.read_until_prompt(5)
+
+    @staticmethod
+    def open_port(port):
+        """Two programs on one port would each get a part of the answers, so wait for the other"""
+        deadline = time.monotonic() + 5
+        while True:
+            try:
+                return serial.Serial(port, 115200, timeout=0.01, exclusive=True)
+            except serial.SerialException as error:
+                if "lock" not in str(error) or time.monotonic() > deadline:
+                    raise
+            time.sleep(0.1)
 
     def read_until_prompt(self, timeout):
         """Everything up to a prompt that is followed by silence"""
