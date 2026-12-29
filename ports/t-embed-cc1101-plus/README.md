@@ -5,7 +5,7 @@ ESP-IDF project for the ESP32-S3 port. Background, hardware facts and the overal
 
 **Status: Phase 6.** Besides the desktop, menus, settings, archive, asset packs, sound and LEDs, the
 Sub-GHz, Infrared, NFC and Bad KB apps work on the board, and the RPC protocol over USB. Sub-GHz and
-infrared were tested with loopbacks and reflections only, not with real remotes. Bluetooth, the nRF24,
+infrared were tested with real signals (a car key over Sub-GHz, a Samsung TV over infrared). Bluetooth, the nRF24,
 U2F and external apps (`.fap`) are missing. Opening a file that needs one of them shows "App Not Found".
 See [`docs/decisions.md`](docs/decisions.md) and [`docs/bringup.md`](docs/bringup.md).
 

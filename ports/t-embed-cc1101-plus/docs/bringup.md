@@ -109,9 +109,9 @@ On the board, 2026-12-29. There were no remotes to test with, and nothing was wr
 | Sub-GHz signals | `test_loopback`: 7 recordings sent and decoded again, radio off | Pass |
 | Sub-GHz reception under load | 50 us pulses while the card and the screen are busy | Pass: none of about 100000 edges lost |
 | Sub-GHz app | All screens. Noise -103 dBm at 433, 868 and 915 MHz | Pass |
-| Sub-GHz with real remotes, transmission, antenna switch | | **Not done** |
+| Sub-GHz with a real remote | Raw capture of a car key | Pass: read and replayed, the car reacted (user, 2026-12-29) |
 | Infrared | `test_loopback_ir`: 14 protocols, received through a reflection of the own LED | Pass |
-| Infrared with a real remote | | **Not done** |
+| Infrared with a real remote | Samsung TV | Pass (user, 2026-12-29) |
 | Bad KB | A script of four lines on Linux, read back by the user | Pass |
 | RPC over USB | Ping, device info, file list, end of session, on Linux | Pass. qFlipper does not know the USB ID |
 | Windows | | **Not done** |

@@ -818,7 +818,7 @@ Durations assume one experienced engineer full time. Each phase has an exit gate
 - Enable the Sub-GHz app and its CLI.
 - Compare RX/TX with Flipper and known remotes; test hopping and scanning.
 
-**Status:** implemented 2026-12-29. Checked in loopback only, there were no remotes. Transmission and the antenna switch are open, see `ports/t-embed-cc1101-plus/docs/bringup.md`.
+**Status:** implemented 2026-12-29. A car key was captured raw, replayed, and the car reacted (2026-12-29). The antenna switch was not characterised separately, see `ports/t-embed-cc1101-plus/docs/bringup.md`.
 
 **Exit gate:** 315/433/868/915 MHz receive and transmit work; captures match; no bus deadlocks.
 
@@ -830,7 +830,7 @@ Durations assume one experienced engineer full time. Each phase has an exit gate
 - TinyUSB CDC and HID; enable BadUSB; U2F if feasible.
 - CLI and RPC over CDC.
 
-**Status:** implemented 2026-12-29, without TinyUSB and U2F. A real remote and Windows are open, see `ports/t-embed-cc1101-plus/docs/bringup.md`.
+**Status:** implemented 2026-12-29, without TinyUSB and U2F. Infrared replayed a Samsung TV remote. Windows is open, see `ports/t-embed-cc1101-plus/docs/bringup.md`.
 
 **Exit gate:** record/replay a known remote; BadUSB types a script; CLI/RPC work on Linux and Windows.
 
