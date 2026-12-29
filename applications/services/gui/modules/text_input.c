@@ -293,7 +293,8 @@ static void text_input_view_draw_callback(Canvas* canvas, void* _model) {
     canvas_draw_str(canvas, 2, 8, model->header);
     elements_slightly_rounded_frame(canvas, 1, 12, 126, 15);
 
-    char buf[text_length + 1];
+    char buf[text_length + 2]; // One more for the cursor
+    buf[0] = '\0'; // There is no text buffer after a reset
     if(model->text_buffer) {
         strlcpy(buf, model->text_buffer, sizeof(buf));
     }
