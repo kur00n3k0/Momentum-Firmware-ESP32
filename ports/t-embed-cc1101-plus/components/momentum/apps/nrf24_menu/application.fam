@@ -1,0 +1,11 @@
+App(
+    appid="nrf24_menu",
+    name="nRF24",
+    apptype=FlipperAppType.MENUEXTERNAL,
+    entry_point="nrf24_menu_app",
+    icon="A_Nrf24_14",
+    stack_size=2 * 1024,
+    order=60,
+    sources=["nrf24_menu.c"],
+    requires=["gui", "loader"],
+)

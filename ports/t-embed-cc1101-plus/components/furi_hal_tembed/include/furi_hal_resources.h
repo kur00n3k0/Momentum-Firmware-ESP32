@@ -76,6 +76,16 @@ extern const GpioPin gpio_nrf24_cs;
 extern const GpioPin gpio_nrf24_ce;
 extern const GpioPin gpio_cc1101_g0;
 
+/* Names of the Flipper's GPIO header that external applications use for their nRF24
+ * module. Here the radio is on the board:
+ *   gpio_ext_pb2 is its CE line, the CE of the module on the Flipper.
+ *   gpio_ext_pc3 and gpio_ext_pa4 are the chip selects of the two external SPI handles on
+ *   the Flipper. This board has one, gpio_nrf24_cs, which the SPI peripheral selects itself;
+ *   the apps only park the pin they did not select, so both names point at nothing here. */
+extern const GpioPin gpio_ext_pb2;
+extern const GpioPin gpio_ext_pc3;
+extern const GpioPin gpio_ext_pa4;
+
 extern const GpioPin gpio_infrared_rx;
 extern const GpioPin gpio_infrared_tx;
 

@@ -23,8 +23,9 @@ is a standalone ESP-IDF project that references the shared sources in place; it 
 **Status (phases 0–6 of the plan):** the desktop, menus, settings, archive, asset packs, sound and
 LEDs run on the board, together with the Sub-GHz, Infrared, NFC and Bad KB apps and the RPC protocol
 over USB. Sub-GHz and Infrared have been verified with real signals (a car key, a Samsung TV remote);
-NFC uses a PN532 and therefore offers a subset of the Flipper's capabilities. Bluetooth, the nRF24,
-U2F and external apps (`.fap`) are not ported yet.
+NFC uses a PN532 and therefore offers a subset of the Flipper's capabilities. Bluetooth, external apps
+(`.fap`) and the on-board nRF24 work; the radio of the board was tested receiving, not transmitting.
+U2F is not ported.
 
 See the port's own documentation for details, limits and test results:
 

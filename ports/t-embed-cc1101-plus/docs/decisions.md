@@ -31,6 +31,39 @@ Phase 0 decisions. The measurements behind them are in [`bringup.md`](bringup.md
 | 24 | NFC emulation | Only what the chip can really do, the rest is hidden in the menus | See below |
 | 25 | Encrypted keys | Protocols that need the key store of the Flipper, and U2F, are left out | The keys are in the Flipper's secure enclave |
 | 26 | LED ring | Off or one steady color from the settings, no status LED. Red, green, blue and blinking of `furi_hal_light` do nothing | Wanted by the user. Eight blinking LEDs are too much |
+| 27 | nRF24 | The radio is the "external module" of the Flipper for the apps. Bus and chip select per transfer, wake-up by NOP | See below |
+
+## 27: nRF24
+
+The external apps of the catalogue talk to an nRF24 on the GPIO header of the Flipper. They use the
+SDK names `gpio_ext_pb2` (CE), `furi_hal_spi_bus_handle_external` and its `_extra` variant, and toggle
+`handle->cs` around each transfer. Here the radio is on the board:
+
+- `gpio_ext_pb2` is GPIO 43, the CE line. It is exported so the apps resolve it at load time.
+- `gpio_ext_pc3` and `gpio_ext_pa4`, the two chip-select names, are not connected. Their writes do
+  nothing, as the apps only park the pin they did not select.
+- Both SPI handles select the radio with the peripheral on GPIO 44, eight clock cycles ahead of the
+  first bit, like `hwdiag`. The select is only asserted while the transfer owns the bus, so the display
+  and the card can use the bus in between.
+
+The drivers keep their handle acquired from init to deinit. That would hold the bus for the whole
+session on the Flipper, which is fine there because the display has a bus of its own; here the port
+takes the bus per transfer instead.
+
+The first transfers of a session sometimes return zeros even though the radio answers a moment
+later. The acquire therefore clocks the radio with NOP commands until it returns a status. NOP
+changes nothing, so it is safe on a radio that is not there as well.
+
+Both `SpiDefault` and `SpiExtra` of Momentum's "NRF24 SPI" setting end at the same radio, so the
+choice has no effect.
+
+The main menu entry is a small app of the port, `nrf24_menu`, of type `MENUEXTERNAL`. It lists the
+five applications by their path on the card, `apps/GPIO/NRF24`, because the loader only finds
+external applications there by path. It queues itself behind the chosen application, so it is there
+again when that one ends.
+
+The apps switch on the 5 V OTG boost, as on the Flipper. The board does not need it; verify the boost
+path before relying on it on battery.
 
 ## 3: single core
 

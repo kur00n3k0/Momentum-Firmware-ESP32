@@ -20,6 +20,12 @@ const GpioPin gpio_nrf24_cs = {.pin = BOARD_PIN_NRF24_CS};
 const GpioPin gpio_nrf24_ce = {.pin = BOARD_PIN_NRF24_CE};
 const GpioPin gpio_cc1101_g0 = {.pin = BOARD_PIN_CC1101_GDO0};
 
+/* The nRF24 pins under the names external applications know from the Flipper.
+ * See the header for why the two chip-select names point at nothing. */
+const GpioPin gpio_ext_pb2 = {.pin = BOARD_PIN_NRF24_CE};
+const GpioPin gpio_ext_pc3 = {.pin = FURI_HAL_GPIO_PIN_NC};
+const GpioPin gpio_ext_pa4 = {.pin = FURI_HAL_GPIO_PIN_NC};
+
 const GpioPin gpio_infrared_rx = {.pin = BOARD_PIN_IR_RX};
 const GpioPin gpio_infrared_tx = {.pin = BOARD_PIN_IR_TX};
 

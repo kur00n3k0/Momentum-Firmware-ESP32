@@ -5,11 +5,12 @@ ESP-IDF project for the ESP32-S3 port. Background, hardware facts and the overal
 
 **Status: Phase 6.** Besides the desktop, menus, settings, archive, asset packs, sound and LEDs, the
 Sub-GHz, Infrared, NFC and Bad KB apps work on the board, and the RPC protocol over USB. Sub-GHz and
-infrared were tested with real signals (a car key over Sub-GHz, a Samsung TV over infrared). The nRF24 and U2F
-are missing.
+infrared were tested with real signals (a car key over Sub-GHz, a Samsung TV over infrared). The U2F
+app is missing.
 
-**New:** Bluetooth and external apps. External apps run from the SD card. Bluetooth starts, advertises and
-sends beacons, but **no phone or computer has been paired with it yet**.
+**New:** Bluetooth, external apps and the nRF24. External apps run from the SD card; the five nRF24
+apps of the catalogue work with the radio of the board. Bluetooth starts, advertises and sends
+beacons, but **no phone or computer has been paired with it yet**.
 
 See [`docs/decisions.md`](docs/decisions.md) and [`docs/bringup.md`](docs/bringup.md).
 
@@ -100,8 +101,8 @@ tools/faps.py tetris ../my_app             # or some, by appid or folder
 tools/sd_sync.py /dev/ttyACM0 build/faps/sdcard /ext
 ```
 
-143 of the 267 apps in `applications/external`, `system` and `examples` are built, among them the JavaScript
-runner and the Bluetooth remote. Four are left out because of bugs of their own that crash this port. The
+151 of the 267 apps in `applications/external`, `system` and `examples` are built, among them the JavaScript
+runner, the Bluetooth remote and the five nRF24 apps. Four are left out because of bugs of their own that crash this port. The
 others need something that this board does not have: free GPIO pins, a UART, 125 kHz RFID, iButton, the
 ST25R3916, the key store or registers of the STM32. `tools/faps.py` lists them with the reason.
 
@@ -118,6 +119,29 @@ There is no radio test (`bt tx_carrier` and so on).
 
 The radio only receives until a region is set. Choose the one you are in with the CLI command `region`,
 the choice survives restarts. It decides which frequencies may be transmitted on.
+
+## nRF24
+
+The Plus has an nRF24L01+ on the shared SPI bus (CE 43, CS 44, no IRQ). The five apps of the
+catalogue use it: `[NRF24] Scanner`, `Sniffer`, `Channel Scan`, `Batch` and `Mouse Jacker`. They are
+part of the normal `tools/faps.py` run and need no setting.
+
+The main menu has an `nRF24` entry that lists the five apps. It is a small built-in app: it starts
+the one you choose and comes back when that one ends. It expects them where `tools/faps.py` puts
+them, in `apps/GPIO/NRF24` on the card.
+
+For these apps the radio is the "external module" of the Flipper: their pin names `gpio_ext_pb2`,
+`gpio_ext_pc3` and `gpio_ext_pa4` point at it, so the apps run unchanged. Both choices of Momentum's
+"NRF24 SPI" setting select the same radio.
+
+The display, the card and the radio share one bus. The port takes the bus per transfer and the
+peripheral selects the radio for that transfer only, so the screen and the card keep working while an
+app listens. The radio shares 2.4 GHz with Bluetooth and Wi-Fi; they were not tested together.
+
+The apps switch on the 5 V OTG boost at start, as they do on the Flipper for modules that need it. The
+radio of this board does not need it. The power service expects the charger to refuse the boost while
+USB is connected; on battery it would be enabled, which is an open item of the port (see
+`docs/bringup.md`).
 
 ## NFC
 

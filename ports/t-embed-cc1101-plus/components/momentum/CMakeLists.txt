@@ -25,7 +25,7 @@ set(MOMENTUM_APPS
     archive
     momentum_app
     subghz subghz_add_manually subghz_load_extended_settings cli_subghz region_tembed
-    infrared cli_ir bad_kb
+    infrared cli_ir bad_kb nrf24_menu
     nfc nfc/plugins cli_nfc)
 
 if(CONFIG_TEMBED_UNIT_TESTS)

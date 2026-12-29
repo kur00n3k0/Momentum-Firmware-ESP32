@@ -190,3 +190,35 @@ The first run of `test_subghz` keyed the transmitter at 433.92 MHz for less than
 - Infrared reception crashed with Bluetooth on, there was no interrupt left.
 - Apps that look for an external Sub-GHz module without checking that there is a driver for it crashed. The
   answer is "not connected" now.
+
+## nRF24
+
+The Plus has an nRF24L01+ on the shared SPI bus (CE 43, CS 44, no IRQ). Tested on the board, 2026-12-29,
+receive only.
+
+| Check | Result |
+| --- | --- |
+| Build | Firmware, and the five apps of the catalogue: Scanner, Sniffer, Channel Scan, Batch, Mouse Jacker |
+| Registers | CONFIG 0x08, SETUP_AW 0x03, STATUS 0x0E, a write to RF_CH reads back |
+| Sniffer | 5 sessions one after another: "Sniffing: Yes", an address from the ambient 2.4 GHz traffic in each |
+| Channel Scan | The scanner thread runs at about 97 % CPU over 128 channels. The CLI and the screen stay responsive |
+| SD while listening | `storage list` and a screenshot while the sniffer received |
+| Reopen | A register probe read all registers in 10 sessions in a row, after the fixes below |
+| Apps | All five open and close, `crash` has no entry afterwards |
+| Menu | Main menu entry "nRF24" with its own icon, the submenu lists the five apps. Starting the Sniffer works, Back from it returns to the submenu, Back from there to the main menu |
+| Sub-GHz | The app still scans at 433.92 MHz. Only the external SPI handle was touched |
+| Transmit | **Not tested.** Mouse Jacker and Batch need a target, Scanner's "find channel" sends pings |
+| Bluetooth at the same time | **Not tested** |
+| 5 V OTG | The apps request the charger's boost as on the Flipper, **not verified on battery** |
+
+### Found on the way
+
+- With a GPIO chip select, the first one or two register reads of a session sometimes returned zeros.
+  The bus was held per transfer by then, but the select was done by software. With the pin selected by
+  the SPI peripheral (`spics_io_num`, 8 clock cycles ahead as in `hwdiag`) the reads became reliable.
+- Even then, the first transfers of a session sometimes found the radio not listening. The acquire now
+  clocks it with NOP commands until it answers. NOP changes nothing.
+- The apps ask for the 5 V boost at start, meant for Flipper modules that need it. Here the radio runs
+  from 3.3 V. The power service expects the charger to refuse the boost while USB is connected; on
+  battery it would be enabled. Not measured, open.
+- Both SPI choices of Momentum's "NRF24 SPI" setting end at the same radio.
