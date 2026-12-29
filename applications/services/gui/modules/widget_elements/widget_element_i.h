@@ -73,6 +73,14 @@ WidgetElement* widget_element_button_create(
     ButtonCallback callback,
     void* context);
 
+#ifdef FURI_PORT_TEMBED
+/** Get text and type of a button element
+ *
+ * @return     NULL if the element is not a button
+ */
+const char* widget_element_button_get(WidgetElement* element, GuiButtonType* button_type);
+#endif
+
 /** Create icon element */
 WidgetElement* widget_element_icon_create(uint8_t x, uint8_t y, const Icon* icon);
 

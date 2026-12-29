@@ -4,7 +4,9 @@ enum VarItemListIndex {
     VarItemListIndexScreen,
     VarItemListIndexDolphin,
     VarItemListIndexSpoof,
+#ifndef FURI_PORT_TEMBED
     VarItemListIndexVgm,
+#endif
     VarItemListIndexShowMomentumIntro,
 };
 
@@ -27,8 +29,10 @@ void momentum_app_scene_misc_on_enter(void* context) {
     item = variable_item_list_add(var_item_list, "Spoofing Options", 0, NULL, app);
     variable_item_set_current_value_text(item, ">");
 
+#ifndef FURI_PORT_TEMBED
     item = variable_item_list_add(var_item_list, "VGM Options", 0, NULL, app);
     variable_item_set_current_value_text(item, ">");
+#endif
 
     variable_item_list_add(var_item_list, "Show Momentum Intro", 0, NULL, app);
 
@@ -61,10 +65,12 @@ bool momentum_app_scene_misc_on_event(void* context, SceneManagerEvent event) {
             scene_manager_set_scene_state(app->scene_manager, MomentumAppSceneMiscSpoof, 0);
             scene_manager_next_scene(app->scene_manager, MomentumAppSceneMiscSpoof);
             break;
+#ifndef FURI_PORT_TEMBED
         case VarItemListIndexVgm:
             scene_manager_set_scene_state(app->scene_manager, MomentumAppSceneMiscVgm, 0);
             scene_manager_next_scene(app->scene_manager, MomentumAppSceneMiscVgm);
             break;
+#endif
         case VarItemListIndexShowMomentumIntro: {
             for(int i = 0; i < 10; i++) {
                 if(storage_common_copy(

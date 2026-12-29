@@ -1,0 +1,40 @@
+# Applications of the port. bt, rpc_start and expansion_start replace the originals: the
+# rest of the firmware opens their records, and a missing record blocks forever.
+
+App(
+    appid="bt",
+    name="BtStub",
+    apptype=FlipperAppType.STARTUP,
+    entry_point="bt_stub_on_system_start",
+    cdefines=["SRV_BT"],
+    requires=["cli"],
+    sources=["bt_stub.c"],
+    order=10,
+)
+
+App(
+    appid="rpc_start",
+    apptype=FlipperAppType.STARTUP,
+    entry_point="rpc_stub_on_system_start",
+    cdefines=["SRV_RPC"],
+    sources=["rpc_stub.c"],
+    order=10,
+)
+
+App(
+    appid="expansion_start",
+    apptype=FlipperAppType.STARTUP,
+    entry_point="expansion_stub_on_system_start",
+    cdefines=["SRV_EXPANSION"],
+    sources=["expansion_stub.c"],
+    order=100,
+)
+
+App(
+    appid="cli_tembed",
+    apptype=FlipperAppType.STARTUP,
+    entry_point="cli_tembed_on_system_start",
+    requires=["cli"],
+    sources=["cli_tembed.c"],
+    order=20,
+)

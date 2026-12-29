@@ -1,0 +1,33 @@
+menu "T-Embed CC1101 Plus port"
+
+    choice TEMBED_APP
+        prompt "Application"
+        default TEMBED_APP_FIRMWARE
+
+        config TEMBED_APP_FIRMWARE
+            bool "Momentum firmware"
+        config TEMBED_APP_SMOKE
+            bool "Furi smoke test"
+        config TEMBED_APP_HWDIAG
+            bool "Hardware diagnostics"
+        config TEMBED_APP_CRASHTEST
+            bool "Crash path test"
+    endchoice
+
+    config TEMBED_SMOKE_SOAK_SECONDS
+        int "Repeat the smoke test for this many seconds"
+        depends on TEMBED_APP_SMOKE
+        default 3600
+        help
+            The Phase 1 exit gate asks for one hour. 0 runs every test once.
+
+    config TEMBED_SD_OVERLAY
+        bool "Keep writes to the microSD card in RAM"
+        depends on TEMBED_APP_FIRMWARE
+        default n
+        help
+            The firmware works as usual, but nothing is written to the card and all changes
+            are gone after a restart. For tests with a card that holds something important:
+            at boot the firmware migrates old settings and later overwrites them.
+
+endmenu

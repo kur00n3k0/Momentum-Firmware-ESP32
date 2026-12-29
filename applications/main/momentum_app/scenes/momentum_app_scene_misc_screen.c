@@ -166,22 +166,10 @@ static void momentum_app_scene_misc_screen_rainbow_saturation_changed(VariableIt
     app->save_backlight = true;
 }
 
-void momentum_app_scene_misc_screen_on_enter(void* context) {
-    MomentumApp* app = context;
+static void momentum_app_scene_misc_screen_add_rgb_backlight(MomentumApp* app) {
     VariableItemList* var_item_list = app->var_item_list;
     VariableItem* item;
     uint8_t value_index;
-
-    item = variable_item_list_add(
-        var_item_list, "Dark Mode", 2, momentum_app_scene_misc_screen_dark_mode_changed, app);
-    variable_item_set_current_value_index(item, momentum_settings.dark_mode);
-    variable_item_set_current_value_text(item, momentum_settings.dark_mode ? "ON" : "OFF");
-
-    item = variable_item_list_add(
-        var_item_list, "Left Handed", 2, momentum_app_scene_misc_screen_hand_orient_changed, app);
-    value_index = furi_hal_rtc_is_flag_set(FuriHalRtcFlagHandOrient);
-    variable_item_set_current_value_index(item, value_index);
-    variable_item_set_current_value_text(item, value_index ? "ON" : "OFF");
 
     item = variable_item_list_add(
         var_item_list,
@@ -267,6 +255,31 @@ void momentum_app_scene_misc_screen_on_enter(void* context) {
     snprintf(saturation_str, sizeof(saturation_str), "%d", value_index);
     variable_item_set_current_value_text(item, saturation_str);
     variable_item_set_locked(item, !momentum_settings.rgb_backlight, "Needs RGB\nBacklight!");
+}
+
+void momentum_app_scene_misc_screen_on_enter(void* context) {
+    MomentumApp* app = context;
+    VariableItemList* var_item_list = app->var_item_list;
+    VariableItem* item;
+    uint8_t value_index;
+
+    item = variable_item_list_add(
+        var_item_list, "Dark Mode", 2, momentum_app_scene_misc_screen_dark_mode_changed, app);
+    variable_item_set_current_value_index(item, momentum_settings.dark_mode);
+    variable_item_set_current_value_text(item, momentum_settings.dark_mode ? "ON" : "OFF");
+
+    item = variable_item_list_add(
+        var_item_list, "Left Handed", 2, momentum_app_scene_misc_screen_hand_orient_changed, app);
+    value_index = furi_hal_rtc_is_flag_set(FuriHalRtcFlagHandOrient);
+    variable_item_set_current_value_index(item, value_index);
+    variable_item_set_current_value_text(item, value_index ? "ON" : "OFF");
+
+#ifdef FURI_PORT_TEMBED
+    const bool has_rgb_backlight = false; // Colour LCD, there is no such modification
+#else
+    const bool has_rgb_backlight = true;
+#endif
+    if(has_rgb_backlight) momentum_app_scene_misc_screen_add_rgb_backlight(app);
 
     variable_item_list_set_enter_callback(
         var_item_list, momentum_app_scene_misc_screen_var_item_list_callback, app);

@@ -1,0 +1,2 @@
+# Overlay: check the furi_check -> panic -> reboot path
+CONFIG_TEMBED_APP_CRASHTEST=y

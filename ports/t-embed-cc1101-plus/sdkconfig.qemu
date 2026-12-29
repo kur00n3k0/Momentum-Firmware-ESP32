@@ -1,0 +1,6 @@
+# Overlay: run in Espressif's QEMU, which has a UART console but no USB Serial/JTAG
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+
+# QEMU's octal PSRAM model crashes the emulator itself (segfault in psram_transfer, seen
+# with esp_develop_9.2.2_20260417). Quad works, octal is only covered on the board.
+CONFIG_SPIRAM_MODE_QUAD=y

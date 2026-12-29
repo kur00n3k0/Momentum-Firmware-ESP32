@@ -1,0 +1,2 @@
+# Overlay: shorten the soak test, for emulator and CI runs
+CONFIG_TEMBED_SMOKE_SOAK_SECONDS=45

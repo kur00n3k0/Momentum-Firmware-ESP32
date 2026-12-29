@@ -1,0 +1,2 @@
+# Overlay: Furi smoke test instead of the firmware
+CONFIG_TEMBED_APP_SMOKE=y

@@ -1,0 +1,64 @@
+set(SRCS
+    "furi_hal_core.c"
+    "furi_hal_encoder.c"
+    "furi_hal_gpio.c")
+
+if(CONFIG_TEMBED_APP_FIRMWARE)
+    list(APPEND SRCS
+        "bq25896_tembed.c"
+        "furi_hal.c"
+        "furi_hal_display.c"
+        "furi_hal_flash.c"
+        "furi_hal_i2c.c"
+        "furi_hal_light.c"
+        "furi_hal_power.c"
+        "furi_hal_resources.c"
+        "furi_hal_rtc.c"
+        "furi_hal_sd.c"
+        "furi_hal_speaker.c"
+        "furi_hal_spi.c"
+        "furi_hal_stubs.c"
+        "furi_hal_usb.c"
+        "furi_hal_version.c"
+        "u8g2_glue.c")
+else()
+    list(APPEND SRCS "furi_hal_minimal.c")
+endif()
+
+# Headers of the port come first. The f7 ones are only used where they do not depend on the
+# STM32: rtc, flash, serial, usb_cdc and a few more.
+idf_component_register(
+    SRCS ${SRCS}
+    INCLUDE_DIRS
+        "include"
+        "${MOMENTUM_ROOT}/targets/furi_hal_include"
+        "${MOMENTUM_ROOT}/targets/f7/furi_hal"
+        "${MOMENTUM_ROOT}/targets/f7/ble_glue"
+        "${MOMENTUM_ROOT}/lib/libusb_stm32/inc"
+        "${MOMENTUM_ROOT}/lib/toolbox"
+        "${MOMENTUM_ROOT}/lib/datetime"
+        "${MOMENTUM_ROOT}"
+    PRIV_REQUIRES
+        furi
+        momentum
+        app_update
+        bootloader_support
+        esp_driver_gpio
+        esp_driver_i2c
+        esp_driver_i2s
+        esp_driver_rmt
+        esp_driver_sdspi
+        esp_driver_spi
+        esp_driver_usb_serial_jtag
+        esp_hw_support
+        esp_lcd
+        esp_rom
+        esp_timer
+        nvs_flash
+        sdmmc)
+
+momentum_component(${COMPONENT_LIB})
+
+# Register layouts made of enum bit fields, see there. Not for files that include ESP-IDF
+# headers, their structures would change too.
+set_source_files_properties("bq25896_tembed.c" PROPERTIES COMPILE_OPTIONS "-fshort-enums")

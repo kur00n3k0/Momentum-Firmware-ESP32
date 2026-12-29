@@ -33,7 +33,7 @@ The board env (`boards/lilygo-t-embed-cc1101/lilygo-t-embed-cc1101.ini`) is the 
 - `ROTATION=3`, `PIN_POWER_ON=15`
 - `CC1101_SW1_PIN=47`, `CC1101_SW0_PIN=48`
 - `PN532_RF_REST=45`, `PN532_IRQ=17`
-- `DBQ27220_I2C_SDA=8`, `DBQ27220_I2C_SCL=18`
+- `BQ27220_I2C_SDA=8`, `BQ27220_I2C_SCL=18`
 - `RGB_LED=14`, `LED_TYPE=WS2812B`, `LED_ORDER=GRB`, `LED_COUNT=8`
 - `DEEPSLEEP_WAKEUP_PIN=6`, `DEEPSLEEP_PIN_ACT=LOW`
 
@@ -238,7 +238,7 @@ The hardware lessons transfer; the software architecture does not. This is why t
 1. **Park every CS before touching the bus.** The shared SPI bus is real; the SD card will not mount otherwise.
 2. **Power the rail before the radio.** `PWR_EN` GPIO15 gates CC1101 and LEDs.
 3. **Do not use GPIO4 for battery sensing.** The encoder owns it; the gauge provides battery data.
-4. **Treat GPIO40 as contested.** LCD reset and speaker LRCLK are the same net in the schematic. Verify before designing audio + display coexistence.
+4. **Leave GPIO40 to the speaker.** The schematic also names it LCD reset, but the panel ignores it (measured). Reset the panel by software.
 5. **The encoder is not a D-pad.** Momentum needs a mapping layer, not a pin-for-pin translation.
 6. **Deep sleep is an explicit peripheral sequence,** not just `esp_deep_sleep_start()`.
 7. **PN532 is a different NFC world.** Plan for a subset or an external ST25R3916, not parity.

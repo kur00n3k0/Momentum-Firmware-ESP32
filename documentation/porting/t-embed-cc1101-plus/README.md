@@ -1,6 +1,6 @@
 # Porting Momentum Firmware to the LilyGo T-Embed CC1101 Plus
 
-**Status:** research and design only — no port code has been written.
+**Status:** phases 0 to 3 of the plan are implemented in [`ports/t-embed-cc1101-plus`](../../../ports/t-embed-cc1101-plus/README.md).
 **Date:** 2026-12-29
 **Target:** LilyGo T-Embed CC1101 Plus (SKU K268 internal antenna / K268-01 external antenna)
 **Reference firmware:** Bruce 1.17 (`BruceDevices/firmware`, commit `2b6ba4d`, 2026-11-12)

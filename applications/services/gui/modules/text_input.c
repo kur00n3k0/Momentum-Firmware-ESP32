@@ -527,6 +527,39 @@ static void text_input_handle_ok(TextInput* text_input, TextInputModel* model, I
     }
 }
 
+#ifdef FURI_PORT_TEMBED
+/* Turning walks through all keys of the keyboard, turning while pushed changes the row */
+static void text_input_map_encoder(TextInputModel* model, InputEvent* event) {
+    const Keyboard* keyboard = keyboards[model->selected_keyboard];
+    const bool moves = !model->cursor_select &&
+                       (event->type == InputTypeShort || event->type == InputTypeRepeat);
+    switch(event->key) {
+    case InputKeyUp:
+        event->key = InputKeyLeft;
+        if(moves && model->selected_column == 0) {
+            model->selected_row =
+                (model->selected_row + keyboard_row_count - 1) % keyboard_row_count;
+        }
+        break;
+    case InputKeyDown:
+        event->key = InputKeyRight;
+        if(moves && model->selected_column >= get_row_size(keyboard, model->selected_row) - 1) {
+            model->selected_row = (model->selected_row + 1) % keyboard_row_count;
+            model->selected_column = UINT8_MAX - 1;
+        }
+        break;
+    case InputKeyLeft:
+        event->key = InputKeyUp;
+        break;
+    case InputKeyRight:
+        event->key = InputKeyDown;
+        break;
+    default:
+        break;
+    }
+}
+#endif
+
 static bool text_input_view_input_callback(InputEvent* event, void* context) {
     TextInput* text_input = context;
     furi_assert(text_input);
@@ -535,6 +568,12 @@ static bool text_input_view_input_callback(InputEvent* event, void* context) {
 
     // Acquire model
     TextInputModel* model = view_get_model(text_input->view);
+
+#ifdef FURI_PORT_TEMBED
+    InputEvent encoder_event = *event;
+    event = &encoder_event;
+    if(!model->validator_message_visible) text_input_map_encoder(model, event);
+#endif
 
     if((!(event->type == InputTypePress) && !(event->type == InputTypeRelease)) &&
        model->validator_message_visible) {

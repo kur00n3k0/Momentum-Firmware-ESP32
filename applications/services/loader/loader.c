@@ -631,7 +631,9 @@ static LoaderMessageLoaderStatusResult loader_start_external_app(
             FURI_LOG_W(TAG, "Triggering BP for debugger");
             /* After hitting this, you can set breakpoints in your .fap's code
              * Note that you have to toggle breakpoints that were set before */
+#ifdef __arm__
             __asm volatile("bkpt 0");
+#endif
         }
 
         loader_start_app_thread(loader, flags);

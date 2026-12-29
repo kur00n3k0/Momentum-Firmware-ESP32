@@ -2,6 +2,9 @@
 #include "widget_elements/widget_element_i.h"
 #include <furi.h>
 #include <m-array.h>
+#ifdef FURI_PORT_TEMBED
+#include "button_select_i.h"
+#endif
 
 ARRAY_DEF(ElementArray, WidgetElement*, M_PTR_OPLIST); // NOLINT
 
@@ -12,7 +15,40 @@ struct Widget {
 
 typedef struct {
     ElementArray_t element;
+#ifdef FURI_PORT_TEMBED
+    ButtonSelect selected;
+#endif
 } GuiWidgetModel;
+
+#ifdef FURI_PORT_TEMBED
+/* Finds out which buttons exist. With elements that use up and down themselves, like scrolling
+ * text, turning cannot select a button. Returns false then, unless there is just one. */
+static bool gui_widget_get_buttons(GuiWidgetModel* model, const char** texts, bool* present) {
+    static const ButtonSelect buttons[] = {
+        [GuiButtonTypeLeft] = ButtonSelectLeft,
+        [GuiButtonTypeCenter] = ButtonSelectCenter,
+        [GuiButtonTypeRight] = ButtonSelectRight,
+    };
+    size_t count = 0;
+    bool only_buttons = true;
+    memset(present, 0, sizeof(bool) * ButtonSelectCount);
+
+    ElementArray_it_t it;
+    for(ElementArray_it(it, model->element); !ElementArray_end_p(it); ElementArray_next(it)) {
+        WidgetElement* element = *ElementArray_ref(it);
+        GuiButtonType type;
+        const char* text = widget_element_button_get(element, &type);
+        if(text) {
+            texts[buttons[type]] = text;
+            present[buttons[type]] = true;
+            count++;
+        } else if(element->input) {
+            only_buttons = false;
+        }
+    }
+    return only_buttons || count == 1;
+}
+#endif
 
 static void gui_widget_view_draw_callback(Canvas* canvas, void* _model) {
     GuiWidgetModel* model = _model;
@@ -28,11 +64,44 @@ static void gui_widget_view_draw_callback(Canvas* canvas, void* _model) {
         }
         ElementArray_next(it);
     }
+
+#ifdef FURI_PORT_TEMBED
+    const char* texts[ButtonSelectCount];
+    bool present[ButtonSelectCount];
+    if(gui_widget_get_buttons(model, texts, present)) {
+        const ButtonSelect selected = button_select_get(present, model->selected);
+        canvas_set_font(canvas, FontSecondary);
+        for(size_t i = 0; i < ButtonSelectCount; i++) {
+            if(present[i] && i != selected) {
+                button_select_draw_unselected(canvas, i, texts[i]);
+            }
+        }
+    }
+#endif
 }
 
 static bool gui_widget_view_input_callback(InputEvent* event, void* context) {
     Widget* widget = context;
     bool consumed = false;
+
+#ifdef FURI_PORT_TEMBED
+    InputEvent button_event = *event;
+    event = &button_event;
+    with_view_model(
+        widget->view,
+        GuiWidgetModel * model,
+        {
+            const char* texts[ButtonSelectCount];
+            bool present[ButtonSelectCount];
+            /* A single button next to scrolling text: push presses it, turning scrolls */
+            if(gui_widget_get_buttons(model, texts, present)) {
+                InputEvent mapped = *event;
+                consumed = button_select_input(present, &model->selected, &mapped);
+                if(event->key == InputKeyOk) *event = mapped;
+            }
+        },
+        consumed);
+#endif
 
     // Call all Widget Elements input handlers
     with_view_model(
@@ -64,6 +133,10 @@ Widget* widget_alloc(void) {
 
     with_view_model(
         widget->view, GuiWidgetModel * model, { ElementArray_init(model->element); }, true);
+#ifdef FURI_PORT_TEMBED
+    with_view_model(
+        widget->view, GuiWidgetModel * model, { model->selected = ButtonSelectCount; }, false);
+#endif
 
     return widget;
 }
@@ -84,6 +157,9 @@ void widget_reset(Widget* widget) {
                 ElementArray_next(it);
             }
             ElementArray_reset(model->element);
+#ifdef FURI_PORT_TEMBED
+            model->selected = ButtonSelectCount;
+#endif
         },
         true);
 }

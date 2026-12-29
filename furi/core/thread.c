@@ -28,6 +28,23 @@
 
 #define THREAD_STACK_WATERMARK_MIN (256u)
 
+/* Target-specific overrides, see furi_config.h */
+
+// Thread local storage slot that holds the FuriThread instance
+#ifndef FURI_CONFIG_THREAD_TLS_INDEX
+#define FURI_CONFIG_THREAD_TLS_INDEX (0)
+#endif
+
+// Allocator for thread control blocks and stacks
+#ifndef FURI_CONFIG_THREAD_MALLOC
+#define FURI_CONFIG_THREAD_MALLOC(size) malloc(size)
+#endif
+
+// Conversion from requested to actual stack size
+#ifndef FURI_CONFIG_THREAD_STACK_SIZE
+#define FURI_CONFIG_THREAD_STACK_SIZE(size) (size)
+#endif
+
 typedef struct {
     FuriThreadStdoutWriteCallback write_callback;
     FuriString* buffer;
@@ -106,8 +123,8 @@ static void furi_thread_body(void* context) {
     FuriThread* thread = context;
 
     // store thread instance to thread local storage
-    furi_check(pvTaskGetThreadLocalStoragePointer(NULL, 0) == NULL);
-    vTaskSetThreadLocalStoragePointer(NULL, 0, thread);
+    furi_check(pvTaskGetThreadLocalStoragePointer(NULL, FURI_CONFIG_THREAD_TLS_INDEX) == NULL);
+    vTaskSetThreadLocalStoragePointer(NULL, FURI_CONFIG_THREAD_TLS_INDEX, thread);
 
     furi_check(thread->state == FuriThreadStateStarting);
     furi_thread_set_state(thread, FuriThreadStateRunning);
@@ -164,7 +181,7 @@ static void furi_thread_init_common(FuriThread* thread) {
     FuriThread* parent = NULL;
     if(xTaskGetSchedulerState() != taskSCHEDULER_NOT_STARTED) {
         // TLS is not available, if we called not from thread context
-        parent = pvTaskGetThreadLocalStoragePointer(NULL, 0);
+        parent = pvTaskGetThreadLocalStoragePointer(NULL, FURI_CONFIG_THREAD_TLS_INDEX);
 
         if(parent && parent->appid) {
             furi_thread_set_appid(thread, parent->appid);
@@ -205,8 +222,10 @@ void furi_thread_scrub(void) {
         // Delete task: FreeRTOS will remove task from all lists where it may be
         vTaskDelete(task);
         // Sanity check: ensure that local storage is ours and clear it
-        furi_check(pvTaskGetThreadLocalStoragePointer(task, 0) == thread_to_scrub);
-        vTaskSetThreadLocalStoragePointer(task, 0, NULL);
+        furi_check(
+            pvTaskGetThreadLocalStoragePointer(task, FURI_CONFIG_THREAD_TLS_INDEX) ==
+            thread_to_scrub);
+        vTaskSetThreadLocalStoragePointer(task, FURI_CONFIG_THREAD_TLS_INDEX, NULL);
 
         // Deliver thread stopped callback
         furi_thread_set_state(thread_to_scrub, FuriThreadStateStopped);
@@ -214,7 +233,7 @@ void furi_thread_scrub(void) {
 }
 
 FuriThread* furi_thread_alloc(void) {
-    FuriThread* thread = malloc(sizeof(FuriThread));
+    FuriThread* thread = FURI_CONFIG_THREAD_MALLOC(sizeof(FuriThread));
 
     furi_thread_init_common(thread);
 
@@ -227,6 +246,8 @@ FuriThread* furi_thread_alloc_service(
     FuriThreadCallback callback,
     void* context) {
     FuriThread* thread = memmgr_alloc_from_pool(sizeof(FuriThread));
+
+    stack_size = FURI_CONFIG_THREAD_STACK_SIZE(stack_size);
 
     furi_thread_init_common(thread);
 
@@ -308,7 +329,8 @@ void furi_thread_set_stack_size(FuriThread* thread, size_t stack_size) {
         free(thread->stack_buffer);
     }
 
-    thread->stack_buffer = malloc(stack_size);
+    stack_size = FURI_CONFIG_THREAD_STACK_SIZE(stack_size);
+    thread->stack_buffer = FURI_CONFIG_THREAD_MALLOC(stack_size);
     thread->stack_size = stack_size;
 }
 
@@ -465,7 +487,7 @@ FuriThreadId furi_thread_get_current_id(void) {
 }
 
 FuriThread* furi_thread_get_current(void) {
-    FuriThread* thread = pvTaskGetThreadLocalStoragePointer(NULL, 0);
+    FuriThread* thread = pvTaskGetThreadLocalStoragePointer(NULL, FURI_CONFIG_THREAD_TLS_INDEX);
     return thread;
 }
 
@@ -714,7 +736,8 @@ const char* furi_thread_get_appid(FuriThreadId thread_id) {
     const char* appid = "system";
 
     if(!FURI_IS_IRQ_MODE() && (hTask != NULL)) {
-        FuriThread* thread = (FuriThread*)pvTaskGetThreadLocalStoragePointer(hTask, 0);
+        FuriThread* thread =
+            (FuriThread*)pvTaskGetThreadLocalStoragePointer(hTask, FURI_CONFIG_THREAD_TLS_INDEX);
         if(thread) {
             appid = thread->appid;
         } else if(hTask == xTimerGetTimerDaemonTaskHandle()) {

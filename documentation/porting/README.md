@@ -4,7 +4,7 @@ Design studies and plans for running Momentum on non-Flipper hardware.
 
 | Target | Documents | Status |
 | --- | --- | --- |
-| LilyGo T-Embed CC1101 Plus (ESP32-S3) | [`t-embed-cc1101-plus/`](t-embed-cc1101-plus/README.md) | Research + design; not implemented |
+| LilyGo T-Embed CC1101 Plus (ESP32-S3) | [`t-embed-cc1101-plus/`](t-embed-cc1101-plus/README.md) | Phase 3: desktop, menus, settings and asset packs run on the board, no radios yet, [`ports/t-embed-cc1101-plus/`](../../ports/t-embed-cc1101-plus/README.md) |
 
 Each target folder contains:
 
