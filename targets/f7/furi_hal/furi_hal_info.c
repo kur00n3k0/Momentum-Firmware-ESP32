@@ -197,79 +197,100 @@ void furi_hal_info_get(PropertyValueCallback out, char sep, void* context) {
     if(furi_hal_bt_is_alive()) {
         const BleGlueC2Info* ble_c2_info = ble_glue_get_c2_info();
         property_value_out(&property_context, NULL, 2, "radio", "alive", "true");
-        property_value_out(
-            &property_context,
-            NULL,
-            2,
-            "radio",
-            "mode",
-            ble_c2_info->mode == BleGlueC2ModeFUS ? "FUS" : "Stack");
+        // Not every radio has a version, see the T-Embed port
+        if(ble_c2_info) {
+            property_value_out(
+                &property_context,
+                NULL,
+                2,
+                "radio",
+                "mode",
+                ble_c2_info->mode == BleGlueC2ModeFUS ? "FUS" : "Stack");
 
-        // FUS Info
-        property_value_out(
-            &property_context, "%d", 3, "radio", "fus", "major", ble_c2_info->FusVersionMajor);
-        property_value_out(
-            &property_context, "%d", 3, "radio", "fus", "minor", ble_c2_info->FusVersionMinor);
-        property_value_out(
-            &property_context, "%d", 3, "radio", "fus", "sub", ble_c2_info->FusVersionSub);
-        property_value_out(
-            &property_context,
-            "%dK",
-            3,
-            "radio",
-            "fus",
-            "sram2b",
-            ble_c2_info->FusMemorySizeSram2B);
-        property_value_out(
-            &property_context,
-            "%dK",
-            3,
-            "radio",
-            "fus",
-            "sram2a",
-            ble_c2_info->FusMemorySizeSram2A);
-        property_value_out(
-            &property_context,
-            "%dK",
-            3,
-            "radio",
-            "fus",
-            "flash",
-            ble_c2_info->FusMemorySizeFlash * 4);
+            // FUS Info
+            property_value_out(
+                &property_context, "%d", 3, "radio", "fus", "major", ble_c2_info->FusVersionMajor);
+            property_value_out(
+                &property_context, "%d", 3, "radio", "fus", "minor", ble_c2_info->FusVersionMinor);
+            property_value_out(
+                &property_context, "%d", 3, "radio", "fus", "sub", ble_c2_info->FusVersionSub);
+            property_value_out(
+                &property_context,
+                "%dK",
+                3,
+                "radio",
+                "fus",
+                "sram2b",
+                ble_c2_info->FusMemorySizeSram2B);
+            property_value_out(
+                &property_context,
+                "%dK",
+                3,
+                "radio",
+                "fus",
+                "sram2a",
+                ble_c2_info->FusMemorySizeSram2A);
+            property_value_out(
+                &property_context,
+                "%dK",
+                3,
+                "radio",
+                "fus",
+                "flash",
+                ble_c2_info->FusMemorySizeFlash * 4);
 
-        // Stack Info
-        property_value_out(
-            &property_context, "%d", 3, "radio", "stack", "type", ble_c2_info->StackType);
-        property_value_out(
-            &property_context, "%d", 3, "radio", "stack", "major", ble_c2_info->VersionMajor);
-        property_value_out(
-            &property_context, "%d", 3, "radio", "stack", "minor", ble_c2_info->VersionMinor);
-        property_value_out(
-            &property_context, "%d", 3, "radio", "stack", "sub", ble_c2_info->VersionSub);
-        property_value_out(
-            &property_context, "%d", 3, "radio", "stack", "branch", ble_c2_info->VersionBranch);
-        property_value_out(
-            &property_context,
-            "%d",
-            3,
-            "radio",
-            "stack",
-            "release",
-            ble_c2_info->VersionReleaseType);
-        property_value_out(
-            &property_context, "%dK", 3, "radio", "stack", "sram2b", ble_c2_info->MemorySizeSram2B);
-        property_value_out(
-            &property_context, "%dK", 3, "radio", "stack", "sram2a", ble_c2_info->MemorySizeSram2A);
-        property_value_out(
-            &property_context, "%dK", 3, "radio", "stack", "sram1", ble_c2_info->MemorySizeSram1);
-        property_value_out(
-            &property_context,
-            "%dK",
-            3,
-            "radio",
-            "stack",
-            "flash",
-            ble_c2_info->MemorySizeFlash * 4);
+            // Stack Info
+            property_value_out(
+                &property_context, "%d", 3, "radio", "stack", "type", ble_c2_info->StackType);
+            property_value_out(
+                &property_context, "%d", 3, "radio", "stack", "major", ble_c2_info->VersionMajor);
+            property_value_out(
+                &property_context, "%d", 3, "radio", "stack", "minor", ble_c2_info->VersionMinor);
+            property_value_out(
+                &property_context, "%d", 3, "radio", "stack", "sub", ble_c2_info->VersionSub);
+            property_value_out(
+                &property_context, "%d", 3, "radio", "stack", "branch", ble_c2_info->VersionBranch);
+            property_value_out(
+                &property_context,
+                "%d",
+                3,
+                "radio",
+                "stack",
+                "release",
+                ble_c2_info->VersionReleaseType);
+            property_value_out(
+                &property_context,
+                "%dK",
+                3,
+                "radio",
+                "stack",
+                "sram2b",
+                ble_c2_info->MemorySizeSram2B);
+            property_value_out(
+                &property_context,
+                "%dK",
+                3,
+                "radio",
+                "stack",
+                "sram2a",
+                ble_c2_info->MemorySizeSram2A);
+            property_value_out(
+                &property_context,
+                "%dK",
+                3,
+                "radio",
+                "stack",
+                "sram1",
+                ble_c2_info->MemorySizeSram1);
+            property_value_out(
+                &property_context,
+                "%dK",
+                3,
+                "radio",
+                "stack",
+                "flash",
+                ble_c2_info->MemorySizeFlash * 4);
+        }
 
         // Mac address
         furi_string_reset(value);
