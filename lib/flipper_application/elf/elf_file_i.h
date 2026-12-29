@@ -24,6 +24,9 @@ struct ELFSection {
     ELFSection* fast_rel;
 
     uint16_t sec_idx;
+#ifdef FURI_PORT_TEMBED
+    bool executable;
+#endif
 };
 
 DICT_DEF2(ELFSectionDict, const char*, M_CSTR_OPLIST, ELFSection, M_POD_OPLIST)

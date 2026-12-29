@@ -5,8 +5,12 @@ ESP-IDF project for the ESP32-S3 port. Background, hardware facts and the overal
 
 **Status: Phase 6.** Besides the desktop, menus, settings, archive, asset packs, sound and LEDs, the
 Sub-GHz, Infrared, NFC and Bad KB apps work on the board, and the RPC protocol over USB. Sub-GHz and
-infrared were tested with real signals (a car key over Sub-GHz, a Samsung TV over infrared). Bluetooth, the nRF24,
-U2F and external apps (`.fap`) are missing. Opening a file that needs one of them shows "App Not Found".
+infrared were tested with real signals (a car key over Sub-GHz, a Samsung TV over infrared). The nRF24 and U2F
+are missing.
+
+**New:** Bluetooth and external apps. External apps run from the SD card. Bluetooth starts, advertises and
+sends beacons, but **no phone or computer has been paired with it yet**.
+
 See [`docs/decisions.md`](docs/decisions.md) and [`docs/bringup.md`](docs/bringup.md).
 
 ## Setup
@@ -78,6 +82,38 @@ Common screens do not need push and turn: in dialogs turning selects a button an
 settings a push starts and ends changing a value, on the keyboard turning walks through all keys, and
 main menus with one row turn sideways.
 
+## LED ring
+
+Settings -> LCD and Notifications: "LED Ring" is off or a color, "LED Brightness" has ten steps. The ring
+shows that color steadily and never blinks. Notifications and charging do not change it, unlike the status
+LED of the Flipper.
+
+## External apps
+
+`.fap` files for the Flipper are ARM code and can not run here, the loader rejects them with "HW Target
+Mismatch". From source most of them only have to be built again:
+
+```sh
+tools/build.sh board                       # first, the apps are built for this firmware
+tools/faps.py                              # all apps of the repository, half a minute
+tools/faps.py tetris ../my_app             # or some, by appid or folder
+tools/sd_sync.py /dev/ttyACM0 build/faps/sdcard /ext
+```
+
+143 of the 267 apps in `applications/external`, `system` and `examples` are built, among them the JavaScript
+runner and the Bluetooth remote. Four are left out because of bugs of their own that crash this port. The
+others need something that this board does not have: free GPIO pins, a UART, 125 kHz RFID, iButton, the
+ST25R3916, the key store or registers of the STM32. `tools/faps.py` lists them with the reason.
+
+118 of them were started and closed on the board, which says little about what they do after that. An app
+with many files unpacks them at the first start, Metroflip needs one and a half minutes for it.
+
+## Bluetooth
+
+Off by default, like on the Flipper: Settings -> Bluetooth. The mobile app, Bad KB over Bluetooth, the
+remote and beacons use it. The radio only starts when one of them advertises, and stops with the last one.
+There is no radio test (`bt tx_carrier` and so on).
+
 ## Sub-GHz region
 
 The radio only receives until a region is set. Choose the one you are in with the CLI command `region`,
@@ -133,7 +169,8 @@ python -m esp_coredump --chip esp32s3 info_corefile --core core.bin --core-forma
 | --- | --- |
 | `components/furi` | The shared `furi/core` sources plus `port/`, replacements for the files tied to Cortex-M, and `compat/`, headers that stand in for CMSIS and the upstream FreeRTOS paths |
 | `components/furi_hal_tembed` | HAL and `board_pins.h` |
-| `components/momentum` | Services, libraries and apps of Momentum compiled in place, their generated tables and assets, stubs for services that are missing, and the CLI commands |
+| `tools/faps.py`, `tools/fap_compat.h` | Build of external apps |
+| `components/momentum` | Services, libraries and apps of Momentum compiled in place, their generated tables and assets, and the CLI commands |
 | `main` | Boot flow, smoke test, diagnostics |
 
 Components built from Momentum sources call `momentum_component()` from the top level

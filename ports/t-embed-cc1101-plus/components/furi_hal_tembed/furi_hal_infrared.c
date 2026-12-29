@@ -164,8 +164,10 @@ void furi_hal_infrared_async_rx_start(void) {
         .clk_src = GPTIMER_CLK_SRC_DEFAULT,
         .direction = GPTIMER_COUNT_UP,
         .resolution_hz = 1000000,
-        /* Both change the state of the receiver, so one must not interrupt the other */
+        /* Both change the state of the receiver, so one must not interrupt the other. They share
+         * an interrupt: there are only two of this priority, and Bluetooth takes one. */
         .intr_priority = FURI_HAL_INTERRUPT_PRIORITY_CAPTURE,
+        .flags = {.intr_shared = true},
     };
     furi_check(gptimer_new_timer(&silence_timer, &rx->silence_timer) == ESP_OK);
     const gptimer_event_callbacks_t silence_callbacks = {.on_alarm = furi_hal_infrared_silence_isr};

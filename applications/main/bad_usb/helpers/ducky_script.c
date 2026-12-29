@@ -328,9 +328,7 @@ static bool ducky_script_preload(BadUsbScript* bad_usb, File* script_file) {
             strncmp(line_tmp, ducky_cmd_ble_id, strlen(ducky_cmd_ble_id)) == 0 ||
             strncmp(line_tmp, ducky_cmd_bt_id, strlen(ducky_cmd_bt_id)) == 0) {
             if(ducky_set_ble_id(bad_usb, &line_tmp[ducky_get_command_len(line_tmp) + 1])) {
-#ifndef FURI_PORT_TEMBED /* no Bluetooth yet */
                 interface = BadUsbHidInterfaceBle;
-#endif
             }
         }
 

@@ -8,6 +8,7 @@
 #include <FreeRTOS.h>
 #include <task.h>
 
+#include <esp_log.h>
 #include <esp_rom_sys.h>
 
 #include "furi_esp.h"
@@ -99,6 +100,17 @@ static void furi_port_log_callback(const uint8_t* data, size_t size, void* conte
     }
 }
 
+/* The messages of ESP-IDF go straight to the console. Send them through the log of Furi while
+ * the CLI uses the port, they would end up in the middle of its data. */
+static int furi_port_log_vprintf(const char* format, va_list args) {
+    if(furi_port_log_console) return vprintf(format, args);
+
+    char line[128];
+    const int size = vsnprintf(line, sizeof(line), format, args);
+    furi_log_puts(line);
+    return size;
+}
+
 void furi_init(void) {
     furi_check(!furi_kernel_is_irq_or_masked());
     /* On the Flipper the scheduler is started by furi_run(). Here app_main() is
@@ -114,6 +126,7 @@ void furi_init(void) {
         .context = NULL,
     };
     furi_log_add_handler(handler);
+    esp_log_set_vprintf(furi_port_log_vprintf);
 }
 
 void furi_run(void) {

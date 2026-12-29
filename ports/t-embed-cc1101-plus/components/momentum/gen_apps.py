@@ -5,7 +5,7 @@ The counterpart of scripts/fbt_tools/fbt_apps.py for the ESP-IDF build. It share
 manifest code with fbt, but not the generator, because that depends on SCons.
 
 Differences to a Flipper build:
- * There are no FAPs, so SETTINGS and MENUEXTERNAL applications are linked into the
+ * SETTINGS and MENUEXTERNAL applications are not FAPs on the SD card but linked into the
    firmware. The menus still list them as external, and the loader finds the internal
    application when it looks for the name.
  * EXTERNAL applications and PLUGINs that are asked for by name are linked in as well, each
@@ -13,6 +13,7 @@ Differences to a Flipper build:
    sources. The loader finds them by the name of their file, see linked_apps.h.
  * Manifests in the port directory replace applications of the same appid.
 """
+
 import argparse
 import os
 import pathlib
@@ -32,9 +33,8 @@ from fbt.appmanifest import (  # noqa: E402
 # that this board has as well, or is replaced by the port.
 MANIFEST_TARGET = "f7"
 
-# Replaced by files of the port, or not needed without Bluetooth
+# Replaced by files of the port
 REPLACED_SOURCES = (
-    "applications/main/bad_usb/helpers/ble_hid_ext_profile.c",
     "applications/services/cli/cli_command_gpio.c",
     "applications/services/loader/firmware_api/firmware_api.cpp",
     "applications/services/rpc/rpc_gpio.c",
@@ -57,6 +57,10 @@ BUILTIN_TYPES = (
 APPLICATION_DIRECTORIES = ("services", "main", "settings", "system", "debug")
 
 ISOLATED_TYPES = (FlipperAppType.EXTERNAL, FlipperAppType.PLUGIN)
+
+
+# Where doubling the stack, as for all threads, is not enough. Bluetooth: calls NimBLE itself.
+STACK_SIZES = {"bt": 1536}
 
 
 def find_manifests(directories):
@@ -144,7 +148,7 @@ def internal_entry(app):
         f"    {{.app = {entry},\n"
         f'     .name = "{app.name}",\n'
         f'     .appid = "{app.appid}",\n'
-        f"     .stack_size = {app.stack_size},\n"
+        f"     .stack_size = {STACK_SIZES.get(app.appid, app.stack_size)},\n"
         f"     .icon = {icon(app)},\n"
         f"     .flags = {flags}}},"
     )
@@ -272,7 +276,9 @@ def main():
         [app for app in isolated if app.apptype == FlipperAppType.PLUGIN],
         args.output / "resources",
     )
-    write_if_changed(args.output / "applications.c", generate_tables(buildset, isolated))
+    write_if_changed(
+        args.output / "applications.c", generate_tables(buildset, isolated)
+    )
 
     def cmake_list(name, items):
         return f"set({name}\n" + "".join(f'    "{item}"\n' for item in items) + ")\n"

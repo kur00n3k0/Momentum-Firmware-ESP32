@@ -21,7 +21,9 @@
 typedef struct {
     char name[FURI_HAL_VERSION_ARRAY_NAME_LENGTH];
     char device_name[FURI_HAL_VERSION_DEVICE_NAME_LENGTH]; /**< with the BLE AD type in front */
+    char ble_name[FURI_HAL_VERSION_DEVICE_NAME_LENGTH]; /**< the same for Bluetooth */
     uint8_t mac[8]; /**< padded with zeros to the size of the UID */
+    uint8_t ble_mac[6]; /**< lowest byte first, like on the Flipper */
 } FuriHalVersion;
 
 static FuriHalVersion furi_hal_version = {};
@@ -60,10 +62,21 @@ void furi_hal_version_set_name(const char* name) {
         "%c%s",
         AD_TYPE_COMPLETE_LOCAL_NAME,
         furi_hal_version.name);
+    /* The phone application only lists devices with this prefix */
+    snprintf(
+        furi_hal_version.ble_name,
+        sizeof(furi_hal_version.ble_name),
+        "%cFlipper %s",
+        AD_TYPE_COMPLETE_LOCAL_NAME,
+        furi_hal_version.name);
 }
 
 void furi_hal_version_init(void) {
     furi_check(esp_efuse_mac_get_default(furi_hal_version.mac) == ESP_OK);
+    uint8_t ble_mac[6];
+    furi_check(esp_read_mac(ble_mac, ESP_MAC_BT) == ESP_OK);
+    for(size_t i = 0; i < sizeof(ble_mac); i++)
+        furi_hal_version.ble_mac[i] = ble_mac[5 - i];
     furi_hal_version_set_name(NULL);
     furi_hal_rtc_set_register(FuriHalRtcRegisterVersion, (uint32_t)version_get());
     FURI_LOG_I(TAG, "Init OK");
@@ -162,11 +175,11 @@ const char* furi_hal_version_get_device_name_ptr(void) {
 }
 
 const char* furi_hal_version_get_ble_local_device_name_ptr(void) {
-    return furi_hal_version.device_name;
+    return furi_hal_version.ble_name;
 }
 
 const uint8_t* furi_hal_version_get_ble_mac(void) {
-    return furi_hal_version.mac;
+    return furi_hal_version.ble_mac;
 }
 
 const struct Version* furi_hal_version_get_firmware_version(void) {

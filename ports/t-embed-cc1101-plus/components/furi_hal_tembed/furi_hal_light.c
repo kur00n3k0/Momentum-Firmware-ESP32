@@ -1,8 +1,12 @@
 /**
  * @file furi_hal_light.c
- * Backlight, and the LED ring in the role of the Flipper's status LED
+ * Backlight and LED ring
+ *
+ * The ring is not a replacement for the status LED of the Flipper: it is either off or shows
+ * the color from the settings. Red, green, blue and blinking of the shared API do nothing.
  */
 #include <furi_hal_light.h>
+#include <furi_hal_light_tembed.h>
 #include <furi_hal_display.h>
 #include <furi_hal_resources.h>
 #include <board_pins.h>
@@ -16,120 +20,84 @@
 
 #define TAG "FuriHalLight"
 
-/* 8 LEDs at full power are blinding and draw about 0.4 A. The status LED of the Flipper
- * is a single one, a sixteenth is plenty. */
-#define RING_DIVIDER (16)
-
 #define RING_RESOLUTION_HZ (10 * 1000 * 1000)
-#define RING_SYMBOLS       (BOARD_WS2812_LED_COUNT * 24)
+
+/* The LEDs take over a color after the line was low for 280 us. Without this pause they
+ * ignore the next frame, so every frame starts with it. */
+#define RING_PAUSE_TICKS (3000)
+
+#define RING_SYMBOLS        (1 + BOARD_WS2812_LED_COUNT * 24)
+/* Room for a whole frame and its end marker. A smaller buffer has to be refilled in time by an
+ * interrupt, and a late one garbles the colors. */
+#define RING_BUFFER_SYMBOLS (256)
+_Static_assert(RING_BUFFER_SYMBOLS > RING_SYMBOLS, "Frame does not fit into the buffer");
 
 typedef struct {
     rmt_channel_handle_t channel;
     rmt_encoder_handle_t encoder;
     FuriMutex* mutex;
-    FuriTimer* blink_timer;
     rmt_symbol_word_t symbols[RING_SYMBOLS]; /**< read by the driver while sending */
-    uint8_t color[3]; /**< red, green, blue */
-
-    Light blink_light;
-    uint8_t blink_brightness;
-    uint16_t blink_on_time;
-    uint16_t blink_period;
-    bool blink_active;
-    bool blink_on;
 } FuriHalLight;
 
 static FuriHalLight furi_hal_light = {};
 
-/* Mutex is held */
-static void furi_hal_light_ring_update(void) {
+void furi_hal_light_ring_set(uint8_t red, uint8_t green, uint8_t blue) {
+    furi_check(furi_mutex_acquire(furi_hal_light.mutex, FuriWaitForever) == FuriStatusOk);
+
     /* The symbols must not change while they are being sent */
     rmt_tx_wait_all_done(furi_hal_light.channel, 100);
 
-    static const Light lights[3] = {LightRed, LightGreen, LightBlue};
-    uint8_t color[3];
-    for(size_t i = 0; i < COUNT_OF(color); i++) {
-        uint8_t value = furi_hal_light.color[i];
-        if(furi_hal_light.blink_active && (furi_hal_light.blink_light & lights[i])) {
-            value = furi_hal_light.blink_on ? furi_hal_light.blink_brightness : 0;
-        }
-        /* Round up, a dim light is not the same as none */
-        color[i] = (value + RING_DIVIDER - 1) / RING_DIVIDER;
-    }
+    furi_hal_light.symbols[0] = (rmt_symbol_word_t){
+        .level0 = 0,
+        .duration0 = RING_PAUSE_TICKS / 2,
+        .level1 = 0,
+        .duration1 = RING_PAUSE_TICKS / 2};
 
     /* WS2812: green first, most significant bit first. 0: 0.3 us high, 0.9 us low.
      * 1: 0.9 us high, 0.3 us low. */
-    const uint32_t grb = (color[1] << 16) | (color[0] << 8) | color[2];
-    for(size_t i = 0; i < RING_SYMBOLS; i++) {
+    const uint32_t grb = (green << 16) | (red << 8) | blue;
+    for(size_t i = 0; i < RING_SYMBOLS - 1; i++) {
         const bool bit = grb & (1 << (23 - i % 24));
-        furi_hal_light.symbols[i] = (rmt_symbol_word_t){
+        furi_hal_light.symbols[i + 1] = (rmt_symbol_word_t){
             .level0 = 1, .duration0 = bit ? 9 : 3, .level1 = 0, .duration1 = bit ? 3 : 9};
     }
 
     const rmt_transmit_config_t config = {.loop_count = 0};
-    rmt_transmit(
+    const esp_err_t error = rmt_transmit(
         furi_hal_light.channel,
         furi_hal_light.encoder,
         furi_hal_light.symbols,
         sizeof(furi_hal_light.symbols),
         &config);
-}
+    if(error != ESP_OK) FURI_LOG_E(TAG, "LED ring: %s", esp_err_to_name(error));
 
-static void furi_hal_light_lock(void) {
-    furi_check(furi_mutex_acquire(furi_hal_light.mutex, FuriWaitForever) == FuriStatusOk);
-}
-
-static void furi_hal_light_unlock(void) {
     furi_check(furi_mutex_release(furi_hal_light.mutex) == FuriStatusOk);
-}
-
-static void furi_hal_light_blink_callback(void* context) {
-    UNUSED(context);
-    furi_hal_light_lock();
-    if(furi_hal_light.blink_active) {
-        furi_hal_light.blink_on = !furi_hal_light.blink_on;
-        furi_hal_light_ring_update();
-        const uint16_t time = furi_hal_light.blink_on ?
-                                  furi_hal_light.blink_on_time :
-                                  furi_hal_light.blink_period - furi_hal_light.blink_on_time;
-        furi_timer_start(furi_hal_light.blink_timer, MAX(time, 1));
-    }
-    furi_hal_light_unlock();
 }
 
 void furi_hal_light_init(void) {
     furi_hal_light.mutex = furi_mutex_alloc(FuriMutexTypeNormal);
-    furi_hal_light.blink_timer =
-        furi_timer_alloc(furi_hal_light_blink_callback, FuriTimerTypeOnce, NULL);
 
     const rmt_tx_channel_config_t channel = {
         .gpio_num = BOARD_PIN_WS2812,
         .clk_src = RMT_CLK_SRC_DEFAULT,
         .resolution_hz = RING_RESOLUTION_HZ,
-        .mem_block_symbols = 48,
+        .mem_block_symbols = RING_BUFFER_SYMBOLS,
         .trans_queue_depth = 1,
+        .flags.with_dma = true,
     };
     furi_check(rmt_new_tx_channel(&channel, &furi_hal_light.channel) == ESP_OK);
     const rmt_copy_encoder_config_t encoder = {};
     furi_check(rmt_new_copy_encoder(&encoder, &furi_hal_light.encoder) == ESP_OK);
     furi_check(rmt_enable(furi_hal_light.channel) == ESP_OK);
 
-    furi_hal_light_ring_update();
+    /* After a restart without power loss the LEDs still show the old color */
+    furi_hal_light_ring_set(0, 0, 0);
     furi_hal_display_init();
 
     FURI_LOG_I(TAG, "Init OK");
 }
 
 void furi_hal_light_set(Light light, uint8_t value) {
-    if(light & (LightRed | LightGreen | LightBlue)) {
-        furi_hal_light_lock();
-        if(light & LightRed) furi_hal_light.color[0] = value;
-        if(light & LightGreen) furi_hal_light.color[1] = value;
-        if(light & LightBlue) furi_hal_light.color[2] = value;
-        furi_hal_light_ring_update();
-        furi_hal_light_unlock();
-    }
-
     if(light & LightBacklight) {
         /* On a Flipper with RGB backlight this changes the LEDs behind the display. Here it
          * is the color of the background, brightness is separate. */
@@ -139,53 +107,22 @@ void furi_hal_light_set(Light light, uint8_t value) {
 }
 
 void furi_hal_light_blink_start(Light light, uint8_t brightness, uint16_t on_time, uint16_t period) {
-    furi_hal_light_lock();
-    furi_hal_light.blink_light = light;
-    furi_hal_light.blink_brightness = brightness;
-    furi_hal_light.blink_period = MAX(period, 2);
-    furi_hal_light.blink_on_time = CLAMP(on_time, furi_hal_light.blink_period - 1, 1);
-    furi_hal_light.blink_active = true;
-    furi_hal_light.blink_on = true;
-    furi_hal_light_ring_update();
-    furi_timer_start(furi_hal_light.blink_timer, furi_hal_light.blink_on_time);
-    furi_hal_light_unlock();
+    UNUSED(light);
+    UNUSED(brightness);
+    UNUSED(on_time);
+    UNUSED(period);
 }
 
 void furi_hal_light_blink_stop(void) {
-    furi_hal_light_lock();
-    furi_hal_light.blink_active = false;
-    furi_hal_light_ring_update();
-    furi_hal_light_unlock();
 }
 
 void furi_hal_light_blink_set_color(Light light) {
-    furi_hal_light_lock();
-    furi_hal_light.blink_light = light;
-    furi_hal_light_ring_update();
-    furi_hal_light_unlock();
+    UNUSED(light);
 }
 
 void furi_hal_light_sequence(const char* sequence) {
     for(; *sequence; sequence++) {
         switch(*sequence) {
-        case 'R':
-            furi_hal_light_set(LightRed, 0xFF);
-            break;
-        case 'r':
-            furi_hal_light_set(LightRed, 0x00);
-            break;
-        case 'G':
-            furi_hal_light_set(LightGreen, 0xFF);
-            break;
-        case 'g':
-            furi_hal_light_set(LightGreen, 0x00);
-            break;
-        case 'B':
-            furi_hal_light_set(LightBlue, 0xFF);
-            break;
-        case 'b':
-            furi_hal_light_set(LightBlue, 0x00);
-            break;
         case 'W':
             furi_hal_light_set(LightBacklight, 0xFF);
             break;

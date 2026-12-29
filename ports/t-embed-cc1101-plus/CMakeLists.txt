@@ -27,3 +27,31 @@ set(COMPONENTS main)
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(momentum_tembed)
+
+# The functions for external applications. Only known once all libraries are built, so the table
+# is a source of the executable.
+if(CONFIG_TEMBED_APP_FIRMWARE)
+    idf_build_get_property(python PYTHON)
+    set(API_DIR "${CMAKE_CURRENT_LIST_DIR}/components/momentum")
+    foreach(library c m gcc stdc++)
+        execute_process(
+            COMMAND ${CMAKE_C_COMPILER} -print-file-name=lib${library}.a
+            OUTPUT_VARIABLE path OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+        list(APPEND API_TOOLCHAIN_LIBS "${path}")
+    endforeach()
+    set(API_FIRMWARE_LIBS __idf_momentum __idf_furi __idf_furi_hal_tembed)
+    add_custom_command(
+        OUTPUT "${CMAKE_BINARY_DIR}/firmware_api_table.S"
+        BYPRODUCTS "${CMAKE_BINARY_DIR}/firmware_api_names.txt"
+        COMMAND ${python} "${API_DIR}/gen_api.py" --nm ${CMAKE_NM}
+            --output "${CMAKE_BINARY_DIR}/firmware_api_table.S"
+            --names "${CMAKE_BINARY_DIR}/firmware_api_names.txt"
+            --extra "${API_DIR}/api_port.txt"
+            --firmware $<TARGET_FILE:__idf_momentum> $<TARGET_FILE:__idf_furi>
+                $<TARGET_FILE:__idf_furi_hal_tembed>
+            --toolchain ${API_TOOLCHAIN_LIBS}
+        DEPENDS ${API_FIRMWARE_LIBS} "${API_DIR}/gen_api.py" "${API_DIR}/api_port.txt"
+            "${MOMENTUM_ROOT}/targets/f7/api_symbols.csv"
+        VERBATIM)
+    target_sources(${CMAKE_PROJECT_NAME}.elf PRIVATE "${CMAKE_BINARY_DIR}/firmware_api_table.S")
+endif()

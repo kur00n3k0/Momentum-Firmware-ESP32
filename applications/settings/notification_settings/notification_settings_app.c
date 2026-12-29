@@ -103,6 +103,69 @@ static void screen_changed(VariableItem* item) {
     notification_message(app->notification, &sequence_display_backlight_on);
 }
 
+#ifdef FURI_PORT_TEMBED
+/* Position in the list, the brightness is only of use while the ring is on */
+#define LED_RING_BRIGHTNESS_POSITION 4
+
+#define LED_RING_BRIGHTNESS_COUNT 10
+static const char* const led_ring_brightness_text[LED_RING_BRIGHTNESS_COUNT] =
+    {"10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%"};
+static const float led_ring_brightness_value[LED_RING_BRIGHTNESS_COUNT] =
+    {NOTIFICATION_LED_RING_BRIGHTNESS_MIN, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 1.0f};
+
+static void led_ring_color_changed(VariableItem* item) {
+    NotificationAppSettings* app = variable_item_get_context(item);
+    uint8_t index = variable_item_get_current_value_index(item);
+
+    variable_item_set_current_value_text(item, notification_led_ring_colors[index].name);
+    app->notification->settings.led_ring_color = index;
+    notification_led_ring_apply(app->notification);
+
+    variable_item_set_locked(
+        variable_item_list_get(app->variable_item_list, LED_RING_BRIGHTNESS_POSITION),
+        index == 0,
+        "LED Ring\nis OFF!");
+}
+
+static void led_ring_brightness_changed(VariableItem* item) {
+    NotificationAppSettings* app = variable_item_get_context(item);
+    uint8_t index = variable_item_get_current_value_index(item);
+
+    variable_item_set_current_value_text(item, led_ring_brightness_text[index]);
+    app->notification->settings.led_brightness = led_ring_brightness_value[index];
+    notification_led_ring_apply(app->notification);
+}
+
+static void led_ring_add_items(NotificationAppSettings* app) {
+    const NotificationSettings* settings = &app->notification->settings;
+
+    VariableItem* item = variable_item_list_add(
+        app->variable_item_list,
+        "LED Ring",
+        NOTIFICATION_LED_RING_COLOR_COUNT,
+        led_ring_color_changed,
+        app);
+    variable_item_set_current_value_index(item, settings->led_ring_color);
+    variable_item_set_current_value_text(
+        item, notification_led_ring_colors[settings->led_ring_color].name);
+
+    item = variable_item_list_add(
+        app->variable_item_list,
+        "LED Brightness",
+        LED_RING_BRIGHTNESS_COUNT,
+        led_ring_brightness_changed,
+        app);
+    /* Not value_index_float(): older settings have steps of 5 %, and it only finds exact values */
+    uint8_t value_index = 0;
+    while(value_index < LED_RING_BRIGHTNESS_COUNT - 1 &&
+          led_ring_brightness_value[value_index] < settings->led_brightness - 0.01f) {
+        value_index++;
+    }
+    variable_item_set_current_value_index(item, value_index);
+    variable_item_set_current_value_text(item, led_ring_brightness_text[value_index]);
+    variable_item_set_locked(item, settings->led_ring_color == 0, "LED Ring\nis OFF!");
+}
+#else
 const NotificationMessage apply_message = {
     .type = NotificationMessageTypeLedBrightnessSettingApply,
 };
@@ -121,6 +184,7 @@ static void led_changed(VariableItem* item) {
     notification_internal_message(app->notification, &apply_sequence);
     notification_message(app->notification, &sequence_blink_white_100);
 }
+#endif
 
 static void volume_changed(VariableItem* item) {
     NotificationAppSettings* app = variable_item_get_context(item);
@@ -178,12 +242,16 @@ static NotificationAppSettings* alloc_settings(void) {
     variable_item_set_current_value_index(item, value_index);
     variable_item_set_current_value_text(item, delay_text[value_index]);
 
+#ifdef FURI_PORT_TEMBED
+    led_ring_add_items(app);
+#else
     item = variable_item_list_add(
         app->variable_item_list, "LED Brightness", BACKLIGHT_COUNT, led_changed, app);
     value_index = value_index_float(
         app->notification->settings.led_brightness, backlight_value, BACKLIGHT_COUNT);
     variable_item_set_current_value_index(item, value_index);
     variable_item_set_current_value_text(item, backlight_text[value_index]);
+#endif
 
     if(furi_hal_rtc_is_flag_set(FuriHalRtcFlagStealthMode)) {
         item = variable_item_list_add(app->variable_item_list, "Volume", 1, NULL, app);

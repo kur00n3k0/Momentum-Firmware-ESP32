@@ -7,3 +7,7 @@
 
 #include <usbd_core.h>
 #include <usb_std.h>
+
+/* The name for the driver of the controller, see usbd_esp32s3_otgfs.h */
+extern const struct usbd_driver usbd_esp32s3_otgfs;
+#define usbd_hw usbd_esp32s3_otgfs

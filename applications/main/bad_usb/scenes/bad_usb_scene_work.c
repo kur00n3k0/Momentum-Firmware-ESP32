@@ -29,7 +29,6 @@ bool bad_usb_scene_work_on_event(void* context, SceneManagerEvent event) {
             consumed = true;
         } else if(event.event == InputKeyRight) {
             if(bad_usb_view_is_idle_state(app->bad_usb_view)) {
-#ifndef FURI_PORT_TEMBED /* no Bluetooth yet */
                 bad_usb_set_interface(
                     app,
                     app->interface == BadUsbHidInterfaceBle ? BadUsbHidInterfaceUsb :
@@ -38,7 +37,6 @@ bool bad_usb_scene_work_on_event(void* context, SceneManagerEvent event) {
                 app->bad_usb_script = bad_usb_script_open(
                     app->file_path, &app->interface, &app->script_hid_cfg, false);
                 bad_usb_script_set_keyboard_layout(app->bad_usb_script, app->keyboard_layout);
-#endif
             } else {
                 bad_usb_script_pause_resume(app->bad_usb_script);
             }
