@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flipper apps for the T-Embed CC1101 Plus</title>
+    <meta
+      name="description"
+      content="Converts .fap files made for the Flipper Zero so that they run on Momentum for the LilyGo T-Embed CC1101 Plus. Works in the browser, without uploading anything."
+    />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="main.js"></script>
+  </head>
+  <body>
+    <main>
+      <section class="intro">
+        <div class="words">
+          <h1>Run Flipper Zero apps on the T-Embed</h1>
+          <p>
+            Give this page the <code>.fap</code> files of a Flipper Zero. You get files that start on the LilyGo T-Embed
+            CC1101 Plus with this port of Momentum.
+          </p>
+          <div class="actions">
+            <button type="button" id="choose-files">Choose files</button>
+            <button type="button" id="choose-folder" class="quiet">Choose a folder</button>
+          </div>
+          <p class="aside">Your files stay on this computer, the conversion happens in the browser.</p>
+          <noscript><p>The converter needs JavaScript.</p></noscript>
+          <input type="file" id="files" accept=".fap,.fal" multiple hidden />
+          <input type="file" id="folder" webkitdirectory hidden />
+        </div>
+
+        <!-- The board. Takes files, shows the progress on its display and its light ring. -->
+        <div class="board" id="board" data-state="idle" aria-hidden="true">
+          <div class="display"><canvas id="display" width="128" height="64"></canvas></div>
+          <div class="dial">
+            <svg viewBox="-50 -50 100 100" id="ring"></svg>
+            <span class="knob"></span>
+          </div>
+        </div>
+      </section>
+
+      <p id="status" class="visually-hidden" role="status"></p>
+
+      <section id="results" hidden>
+        <div class="group" id="converted" hidden>
+          <header>
+            <h2></h2>
+            <button type="button" id="download-all">Download all as zip</button>
+          </header>
+          <ul></ul>
+        </div>
+        <div class="group" id="refused" hidden>
+          <header><h2></h2></header>
+          <ul></ul>
+        </div>
+        <button type="button" id="clear" class="quiet">Clear the list</button>
+      </section>
+
+      <section class="notes">
+        <div>
+          <h2>Put them on the board</h2>
+          <ol>
+            <li>Copy the converted files to the SD card, into <code>apps</code> or a folder in it such as <code>apps/Games</code>.</li>
+            <li>If an app needs files of its own, copy its folder in <code>apps_data</code> as well. Those need no conversion, except <code>.fal</code> files in it.</li>
+            <li>Open the app on the board under Apps.</li>
+          </ol>
+          <p>The firmware has to have API <span id="api">87</span> or a later 87.</p>
+        </div>
+        <div>
+          <h2>What to expect</h2>
+          <p>
+            Converted apps still contain code for the processor of the Flipper, which the board translates while it runs.
+            Menus, drawing and radio are functions of the firmware and work at full speed. Long calculations take longer than
+            on a Flipper.
+          </p>
+          <p>
+            More than half of the apps that come with Momentum can be converted. The others need what the board lacks: free
+            GPIO pins, a serial port, 125 kHz RFID, iButton or registers of the Flipper's processor.
+          </p>
+          <p>
+            If you have the source code, build the app
+            <a href="https://github.com/kur00n3k0/Momentum-Firmware-ESP32/tree/main/ports/t-embed-cc1101-plus#external-apps">for the board itself</a>.
+            That is faster and takes less memory.
+          </p>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

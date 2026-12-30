@@ -1,0 +1,61 @@
+name: T-Embed app converter
+
+# Publishes ports/t-embed-cc1101-plus/app_converter/web on GitHub Pages. Needs once, in the settings of the
+# repository: Pages -> Build and deployment -> Source: GitHub Actions
+
+on:
+  push:
+    paths:
+      - ".github/workflows/t-embed-app-converter.yml"
+      - "ports/t-embed-cc1101-plus/app_converter/**"
+      - "targets/f7/api_symbols.csv"
+  pull_request:
+    paths:
+      - ".github/workflows/t-embed-app-converter.yml"
+      - "ports/t-embed-cc1101-plus/app_converter/**"
+      - "targets/f7/api_symbols.csv"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ports/t-embed-cc1101-plus/app_converter
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Converter
+        run: node --test test/converter.test.mjs
+
+      - name: Interpreter, compared with QEMU
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld qemu-user
+          test/interpreter/run.sh
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ports/t-embed-cc1101-plus/app_converter/web
+
+  publish:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -99,6 +99,29 @@ In target mode the PN532 answers the selection itself and hands over the frames 
 On the I2C bus the chip does not acknowledge its address for a moment after it accepted a command. Writes
 are repeated for this reason, without that an abort got lost.
 
+## 25: Converting apps for the Flipper
+
+GitHub Pages only serves files, so a converter there has no compiler. Two ways were left: translating ARM into Xtensa
+instructions in the browser, or interpreting ARM on the board. It interprets:
+
+- A translator needs to tell code from data and to find all targets of jumps, a file without debug information does
+  not say either. An interpreter only sees what is executed.
+- Most apps wait for a key and draw with functions of the firmware, which stay native.
+
+The result is an ordinary app with the interpreter in it. An interpreter in the firmware would save 17 KB per app, but
+only work after an update, and both would have to be kept in step.
+
+Findings:
+
+- The release firmware of the Flipper is built without `configASSERT`. Several apps release a mutex of another thread
+  or free something twice, and nobody noticed. Here it is a crash, so the converted apps are forgiven.
+- Enumerations differ in more than their size. This repository has one modulation for Sub-GHz more than release
+  mntm-012, all after it have another number.
+- The callbacks for input events run on the stack of the input service. The interpreter keeps nearly everything on a
+  stack of its own in the PSRAM, a level of calls takes 400 bytes of the native one.
+
+Details are in `app_converter/README.md`.
+
 ## Known deviations from the Flipper
 
 - The timer command queue holds 20 entries instead of 32, the ESP-IDF maximum.

@@ -90,8 +90,11 @@ LED of the Flipper.
 
 ## External apps
 
-`.fap` files for the Flipper are ARM code and can not run here, the loader rejects them with "HW Target
-Mismatch". From source most of them only have to be built again:
+`.fap` files for the Flipper are ARM code, the loader rejects them with "HW Target Mismatch". There are two ways:
+
+- The [app converter](app_converter/README.md), a web page, turns them into files that run here. No source code or
+  compiler needed. The ARM code gets interpreted, so calculations are slower.
+- From source most of them only have to be built again:
 
 ```sh
 tools/build.sh board                       # first, the apps are built for this firmware
@@ -170,6 +173,7 @@ python -m esp_coredump --chip esp32s3 info_corefile --core core.bin --core-forma
 | `components/furi` | The shared `furi/core` sources plus `port/`, replacements for the files tied to Cortex-M, and `compat/`, headers that stand in for CMSIS and the upstream FreeRTOS paths |
 | `components/furi_hal_tembed` | HAL and `board_pins.h` |
 | `tools/faps.py`, `tools/fap_compat.h` | Build of external apps |
+| `app_converter/` | Web page that converts apps built for the Flipper |
 | `components/momentum` | Services, libraries and apps of Momentum compiled in place, their generated tables and assets, and the CLI commands |
 | `main` | Boot flow, smoke test, diagnostics |
 
