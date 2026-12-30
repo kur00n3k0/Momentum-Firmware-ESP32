@@ -1,0 +1,8 @@
+{
+  "name": "t-embed-web-flasher",
+  "private": true,
+  "description": "Pins ESP Web Tools for the web flasher, build.py copies its ready-made files",
+  "dependencies": {
+    "esp-web-tools": "10.5.2"
+  }
+}

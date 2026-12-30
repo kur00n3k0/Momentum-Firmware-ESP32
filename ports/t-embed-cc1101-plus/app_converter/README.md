@@ -3,19 +3,22 @@
 A web page that converts apps for the Flipper Zero (`.fap`, `.fal`) so that they run on this port. It works in the
 browser: no server, no compiler, no source code, and the files are not uploaded.
 
-The page is `web/`, static files without a build step. To try it here:
+The page is `web/`, static files. The scene, the styles and the fonts come from the
+[web flasher](../web_flasher/README.md), both pages are one site. To try it here:
 
 ```sh
-python3 -m http.server --directory web     # then open http://localhost:8000
+../web_flasher/build.py ../build/site
+python3 -m http.server -d ../build/site    # then open http://localhost:8000/apps/
 tools/convert.mjs snake.fap out.fap        # the same without a browser, needs Node.js 22
 tools/convert.mjs sdcard/apps out          # or a folder
 ```
 
 ## Publishing on GitHub Pages
 
-`.github/workflows/t-embed-app-converter.yml` tests and publishes the page with each push to the default branch that
-changes it. GitHub has to allow this once: in the settings of the repository under Pages, set the source to "GitHub
-Actions". The address is then `https://<owner>.github.io/<repository>/`.
+`.github/workflows/t-embed-cc1101-plus.yml` publishes the page together with the [web flasher](../web_flasher/README.md)
+after each push to the default branch that changes the port, once all tests have passed. GitHub has to allow this once:
+in the settings of the repository under Pages, set the source to "GitHub Actions". The address is then
+`https://<owner>.github.io/<repository>/apps/`.
 
 ## What can be converted
 

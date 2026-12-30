@@ -37,6 +37,9 @@ See the port's own documentation for details, limits and test results:
 
 ### The T-Embed CC1101 Plus port (ESP32-S3)
 
+To install it without building, use the [web flasher](https://kur00n3k0.github.io/Momentum-Firmware-ESP32/). The same site
+[converts apps](https://kur00n3k0.github.io/Momentum-Firmware-ESP32/apps/) made for the Flipper Zero.
+
 Requires ESP-IDF 5.5.x. Full instructions are in the
 [port README](ports/t-embed-cc1101-plus/README.md); in short:
 

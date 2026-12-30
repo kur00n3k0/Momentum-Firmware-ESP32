@@ -1,0 +1,566 @@
+/* What the pages of the site have in common */
+
+@font-face {
+  font-family: "Dela Gothic One";
+  src: url("fonts/dela-gothic-one.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Chakra Petch";
+  src: url("fonts/chakra-petch-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Chakra Petch";
+  src: url("fonts/chakra-petch-600.woff2") format("woff2");
+  font-weight: 600 700;
+  font-display: swap;
+}
+
+/* The light of the board. Registered, so that it fades from one color to the next. */
+@property --light {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #19e3ff;
+}
+
+:root {
+  color-scheme: dark;
+  --night: #1a0a33;
+  --deep: #0e0420;
+  --paper: #efe9ff;
+  --hazard: #f8ec1a;
+  --tar: #17092c;
+  --screen: #ff8200;
+  --display-font: "Dela Gothic One", "Arial Black", sans-serif;
+  --text-font: "Chakra Petch", "Trebuchet MS", sans-serif;
+  --gutter: clamp(1.25rem, 5vw, 5rem);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--deep);
+  color: var(--paper);
+  font: 1.125rem/1.55 var(--text-font);
+  transition: --light 0.6s;
+}
+
+body[data-light="yellow"] {
+  --light: #f8ec1a;
+}
+
+body[data-light="orange"] {
+  --light: #ff7a1a;
+}
+
+body[data-light="pink"] {
+  --light: #ff3da5;
+}
+
+body[data-light="green"] {
+  --light: #3dffa0;
+}
+
+body[data-light="red"] {
+  --light: #ff3b30;
+}
+
+h1,
+h2,
+h3,
+p,
+ol,
+pre {
+  margin: 0;
+}
+
+h1,
+h2 {
+  font-family: var(--display-font);
+  font-weight: 400;
+  text-wrap: balance;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+h3 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* The scene */
+
+.scene {
+  --board: min(60rem, 100vw - 2 * var(--gutter), 84svh);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  grid-template: "menu menu" auto "words sign" auto "stage stage" 1fr / minmax(0, 1fr) auto;
+  gap: 0 var(--gutter);
+  min-height: 100svh;
+  padding: clamp(1rem, 2.5svh, 1.75rem) var(--gutter) 0;
+  background: linear-gradient(var(--night), #35104f 68%, var(--deep) 68%);
+}
+
+#city {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 68%;
+  /* Less of it behind the text */
+  mask-image: linear-gradient(100deg, #0005 25%, #000 60%);
+}
+
+/* The two pages of the site */
+.menu {
+  grid-area: menu;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 2.25rem;
+  margin-bottom: clamp(1.25rem, 4svh, 2.75rem);
+}
+
+.menu a {
+  padding: 0.35rem 0;
+  border-bottom: 3px solid transparent;
+  color: var(--paper);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.menu a:hover {
+  border-color: #8f7dd0;
+}
+
+.menu a[aria-current] {
+  border-color: var(--light);
+}
+
+.words {
+  grid-area: words;
+  display: grid;
+  justify-items: start;
+  gap: 1.1rem;
+  max-width: 44rem;
+  transition: opacity 0.3s;
+}
+
+h1 {
+  font-size: clamp(2.1rem, 5.4vw, 4.4rem);
+  line-height: 1.04;
+}
+
+.words > p {
+  max-width: 34rem;
+}
+
+.button {
+  --cut: 1rem;
+  display: inline-block;
+  padding: 0.85rem 2.2rem 0.85rem 1.5rem;
+  border: 0;
+  background: var(--hazard);
+  color: var(--tar);
+  font: 600 1.25rem/1.2 var(--text-font);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%);
+  cursor: pointer;
+}
+
+.button:hover {
+  background: #fffbb0;
+}
+
+/* Inside, the cut corner would clip it */
+.button:focus-visible {
+  outline: 3px solid var(--tar);
+  outline-offset: -7px;
+}
+
+.button.quiet {
+  background: #4a2f80;
+  color: var(--paper);
+}
+
+.button.quiet:hover {
+  background: #5d3f9b;
+}
+
+.button.quiet:focus-visible {
+  outline-color: var(--paper);
+}
+
+.button.small {
+  --cut: 0.6rem;
+  padding: 0.5rem 1.3rem 0.5rem 0.9rem;
+  font-size: 1rem;
+}
+
+.obstacle {
+  max-width: 34rem;
+  padding: 0.8rem 1rem;
+  background: var(--hazard);
+  color: var(--tar);
+  font-weight: 600;
+}
+
+/* The neon sign */
+
+.sign {
+  grid-area: sign;
+  align-self: start;
+  display: grid;
+  padding: 0.28em 0.2em 0.34em;
+  border: 0.07em solid var(--light);
+  border-radius: 0.2em;
+  background: #0e0420cc;
+  color: color-mix(in srgb, var(--light) 30%, #fff);
+  font: clamp(3rem, 8.4vw, 6.8rem) / 1.12 var(--display-font);
+  text-shadow:
+    0 0 0.12em color-mix(in srgb, var(--light) 45%, transparent),
+    0 0 0.4em var(--light);
+  box-shadow:
+    0 0 0.3em var(--light),
+    inset 0 0 0.3em color-mix(in srgb, var(--light) 60%, transparent);
+}
+
+/* A tube that starts, each time the sign changes */
+.sign.starting span {
+  animation: start 0.7s steps(1) both;
+}
+
+.sign.starting span + span {
+  animation-delay: 0.12s;
+}
+
+@keyframes start {
+  0%,
+  22%,
+  38% {
+    opacity: 0.12;
+  }
+  12%,
+  30%,
+  60% {
+    opacity: 1;
+  }
+  52% {
+    opacity: 0.5;
+  }
+}
+
+/* The board */
+
+.stage {
+  grid-area: stage;
+  align-self: end;
+  justify-self: center;
+  position: relative;
+  width: var(--board);
+  margin-top: clamp(1.5rem, 5svh, 3.5rem);
+  padding-bottom: calc(var(--board) * 0.2);
+}
+
+/* Its light on the wall behind and on the street */
+.stage::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -45% -40% -10%;
+  background: radial-gradient(closest-side at 68% 50%, color-mix(in srgb, var(--light) 48%, transparent), transparent);
+}
+
+.board {
+  position: relative;
+}
+
+.board svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+/* The wet street */
+.board.reflection {
+  position: absolute;
+  inset: 0 0 auto;
+  top: calc(var(--board) * 0.41);
+  transform: scaleY(-1);
+  filter: blur(7px) saturate(1.3);
+  opacity: 0.6;
+  mask-image: linear-gradient(transparent 50%, #000);
+}
+
+.display {
+  position: absolute;
+  left: 14.6%;
+  top: 19.2%;
+  width: 47.2%;
+  height: 61.6%;
+  display: grid;
+  place-items: center;
+  background: #000;
+}
+
+.display canvas {
+  width: 100%;
+  background: var(--screen);
+  image-rendering: pixelated;
+}
+
+.lit {
+  stop-color: var(--light);
+}
+
+.traces {
+  fill: none;
+  stroke: #6b55b8;
+  stroke-width: 3;
+}
+
+.parts {
+  fill: #b9a9ec;
+  opacity: 0.55;
+}
+
+.ribbon {
+  stroke: #bfe6ff;
+  stroke-width: 3;
+}
+
+.dial-rim {
+  fill: #0e062099;
+  stroke: #8f7dd0;
+  stroke-width: 2;
+}
+
+.dial-face {
+  fill: #2b1d50;
+  stroke: #a797e2;
+  stroke-width: 3;
+}
+
+.dial-seams {
+  stroke: #0e0620;
+  stroke-width: 7;
+}
+
+.dial-hub {
+  fill: #3b2b69;
+  stroke: #0e0620;
+  stroke-width: 7;
+}
+
+.dial-cross {
+  stroke: #c9bcf5;
+  stroke-width: 8;
+}
+
+.case {
+  stroke: #d9d0ff;
+  stroke-width: 3;
+}
+
+.gloss {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 5;
+  stroke-linecap: round;
+  opacity: 0.5;
+}
+
+.led {
+  fill: #3a2c66;
+}
+
+.led-light {
+  fill: var(--light);
+  opacity: var(--on, 0);
+  filter: drop-shadow(0 0 7px var(--light)) drop-shadow(0 0 22px var(--light));
+  transition: opacity 0.25s;
+}
+
+.led-core {
+  fill: #fff;
+  opacity: calc(var(--on, 0) * 0.85);
+  transition: opacity 0.25s;
+}
+
+/* While nobody knows how long it takes */
+body.busy .ring {
+  animation: turn 1.6s steps(8) infinite;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The manual, printed on hazard yellow */
+
+.manual {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  gap: 3rem clamp(2.5rem, 7vw, 7rem);
+  padding: clamp(3rem, 8vw, 6rem) var(--gutter);
+  background: var(--hazard);
+  color: var(--tar);
+}
+
+.manual h2 {
+  margin-bottom: 1.75rem;
+  font-size: clamp(1.6rem, 3vw, 2.3rem);
+  line-height: 1.15;
+}
+
+.manual p {
+  max-width: 36rem;
+}
+
+.manual a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+.steps ol {
+  display: grid;
+  gap: 2rem;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: 3.2rem minmax(0, 1fr);
+  gap: 0.4rem 0;
+  counter-increment: step;
+}
+
+.steps li::before {
+  content: counter(step);
+  grid-row: 1 / span 3;
+  font: 2.3rem/0.8 var(--display-font);
+}
+
+.steps li > * {
+  grid-column: 2;
+}
+
+.help h3 {
+  margin: 1.6rem 0 0.3rem;
+}
+
+.help h2 + h3 {
+  margin-top: 0;
+}
+
+.help pre {
+  margin: 0.7rem 0;
+  padding: 0.8rem 1rem;
+  white-space: pre-wrap;
+  background: var(--tar);
+  color: var(--hazard);
+}
+
+code {
+  font: 0.94em/1.4 ui-monospace, "Cascadia Mono", Menlo, "DejaVu Sans Mono", monospace;
+}
+
+.steps code {
+  font-weight: 700;
+}
+
+.download {
+  display: inline-block;
+  margin-top: 0.4rem;
+  padding: 0.55rem 1.1rem;
+  background: var(--tar);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.manual .download {
+  color: var(--hazard);
+}
+
+.download:hover {
+  background: #3a1d63;
+}
+
+a:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+
+.manual .download:focus-visible {
+  outline-color: var(--tar);
+}
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1rem 3rem;
+  padding: 2rem var(--gutter) 2.5rem;
+  font-size: 1rem;
+  color: #cbbef0;
+}
+
+footer p {
+  max-width: 44rem;
+}
+
+footer a {
+  color: var(--hazard);
+}
+
+@media (max-width: 52rem) {
+  .manual {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 40rem) {
+  .scene {
+    --board: calc(100vw - 1.5rem);
+    grid-template: "menu menu" auto "words words" auto "sign ." auto "stage stage" 1fr / auto 1fr;
+    row-gap: 1.5rem;
+    padding-inline: 1.25rem;
+  }
+  .sign {
+    grid-auto-flow: column;
+    font-size: 2.6rem;
+  }
+  .stage {
+    margin-inline: -0.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { ConversionError, Firmware, convertApplication, readApplication, symbolHash } from "../web/converter.js";
 import data from "../web/data.js";
-import { decodeIcon } from "../web/screen.js";
+import { decodeIcon } from "../../web_flasher/web/shared/screen.js";
 import { createZip } from "../web/zip.js";
 
 const path = (name) => fileURLToPath(new URL(name, import.meta.url));
@@ -157,7 +157,9 @@ test("the page only uses its own files", () => {
   const page = readFileSync(path("../web/index.html"), "utf8");
   const files = [...page.matchAll(/(?:src|href)="([^"]*)"/g)].map((match) => match[1]);
   for (const file of files.filter((file) => !/^(https:|data:)/.test(file))) {
-    assert.ok(existsSync(path(`../web/${file}`)), file);
+    // On the site the page is in a folder of the web flasher, see build.py there
+    const local = file.startsWith("../") ? `../../web_flasher/web/${file.slice(3)}` : `../web/${file}`;
+    assert.ok(existsSync(path(local)), file);
   }
   assert.doesNotMatch(page, /<(script|link|img)[^>]*https?:/);
 });

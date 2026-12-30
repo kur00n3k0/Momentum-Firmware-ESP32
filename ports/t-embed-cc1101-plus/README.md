@@ -13,6 +13,12 @@ sends beacons, but **no phone or computer has been paired with it yet**.
 
 See [`docs/decisions.md`](docs/decisions.md) and [`docs/bringup.md`](docs/bringup.md).
 
+## Install without building
+
+The [web flasher](https://kur00n3k0.github.io/Momentum-Firmware-ESP32/) writes the firmware of the main branch
+to the board over USB, from Chrome, Edge or Firefox. It has the files for the microSD card as well. How it is made:
+[`web_flasher/README.md`](web_flasher/README.md).
+
 ## Setup
 
 ESP-IDF 5.5.x, developed with v5.5.7. v6.0.3 compiles as well but has not been run.
@@ -92,7 +98,7 @@ LED of the Flipper.
 
 `.fap` files for the Flipper are ARM code, the loader rejects them with "HW Target Mismatch". There are two ways:
 
-- The [app converter](app_converter/README.md), a web page, turns them into files that run here. No source code or
+- The [app converter](https://kur00n3k0.github.io/Momentum-Firmware-ESP32/apps/), a web page ([how it works](app_converter/README.md)), turns them into files that run here. No source code or
   compiler needed. The ARM code gets interpreted, so calculations are slower.
 - From source most of them only have to be built again:
 
@@ -174,6 +180,7 @@ python -m esp_coredump --chip esp32s3 info_corefile --core core.bin --core-forma
 | `components/furi_hal_tembed` | HAL and `board_pins.h` |
 | `tools/faps.py`, `tools/fap_compat.h` | Build of external apps |
 | `app_converter/` | Web page that converts apps built for the Flipper |
+| `web_flasher/` | Web page that installs the firmware, what both pages share, and the script that puts the web site together |
 | `components/momentum` | Services, libraries and apps of Momentum compiled in place, their generated tables and assets, and the CLI commands |
 | `main` | Boot flow, smoke test, diagnostics |
 

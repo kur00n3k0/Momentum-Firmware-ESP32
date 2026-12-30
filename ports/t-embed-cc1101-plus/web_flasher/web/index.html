@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Install Momentum on the T-Embed CC1101 Plus</title>
+    <meta
+      name="description"
+      content="Writes the Momentum port to a LilyGo T-Embed CC1101 Plus over USB, straight from the browser."
+    />
+    <meta name="theme-color" content="#1a0a33" />
+    <!-- ESP Web Tools styles its dialog and console with inline styles -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="data:," />
+    <link rel="preload" href="shared/fonts/dela-gothic-one.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="shared/site.css" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="main.js"></script>
+    <script type="module" src="esp-web-tools/install-button.js"></script>
+  </head>
+  <body>
+    <main>
+      <section class="scene">
+        <canvas id="city" aria-hidden="true"></canvas>
+
+        <nav class="menu">
+          <a href="./" aria-current="page">Install the firmware</a>
+          <a href="apps/">Convert apps</a>
+        </nav>
+
+        <div class="words">
+          <h1>Install Momentum on the T-Embed</h1>
+          <p>
+            This page writes the Momentum port to a LilyGo T-Embed CC1101 Plus over USB. There is nothing else to
+            install.
+          </p>
+          <esp-web-install-button id="install" manifest="firmware/manifest.json">
+            <button type="button" slot="activate" class="button">Connect and install</button>
+            <p slot="unsupported" class="obstacle">
+              This browser can not reach USB devices. Open the page in Chrome, Edge or Firefox on a computer, or in
+              Chrome on Android. Some Linux distributions turn this off in Firefox: set
+              <code>dom.webserial.enabled</code> to true in <code>about:config</code>.
+            </p>
+            <p slot="not-allowed" class="obstacle">
+              Browsers only allow USB on secure pages. Open this page with https:// in front of the address.
+            </p>
+          </esp-web-install-button>
+          <noscript><p class="obstacle">The installer needs JavaScript.</p></noscript>
+          <p id="version" class="version"></p>
+        </div>
+
+        <!-- Shows what the installation is doing: 待機 waiting, 接続 connecting, 消去 erasing, 書込 writing,
+             完了 finished, 失敗 failed. The same is on the display of the board in English. -->
+        <div class="sign" id="sign" lang="ja" aria-hidden="true"></div>
+
+        <div class="stage" id="stage" aria-hidden="true"></div>
+      </section>
+
+      <p id="status" class="visually-hidden" role="status"></p>
+
+      <section class="manual">
+        <div class="steps">
+          <h2>How it goes</h2>
+          <ol>
+            <li>
+              <h3>Plug in the board</h3>
+              <p>Use a USB cable that carries data. Many charging cables do not.</p>
+            </li>
+            <li>
+              <h3>Connect and install</h3>
+              <p>
+                Press the button above and choose “USB JTAG/serial debug unit”, then “Install”. You get asked whether to
+                erase the board: tick that if it runs another firmware now, leave it for an update of this one.
+              </p>
+            </li>
+            <li>
+              <h3>Fill the microSD card</h3>
+              <p>
+                Animations, asset packs and the universal remotes live on the card. Unpack this file onto it, so that
+                folders such as <code>dolphin</code> are at the top level.
+              </p>
+              <p><a id="sd-card" class="download" href="firmware/info.json" download>Download the card files</a></p>
+            </li>
+            <li>
+              <h3>Choose your radio region</h3>
+              <p>
+                Without a region the Sub-GHz radio only receives. After the installation open “Logs &amp; Console” and
+                enter <code>region EU</code>, <code>region US</code> or <code>region JP</code>, the one you are in.
+              </p>
+            </li>
+            <li>
+              <h3>Add apps</h3>
+              <p><a href="apps/">Convert apps</a> made for the Flipper Zero, and put them on the microSD card.</p>
+            </li>
+          </ol>
+        </div>
+
+        <div class="help">
+          <h2>If it does not work</h2>
+          <h3>The board is not in the list, or it does not answer</h3>
+          <p>
+            Hold the dial down, press and release RST on the back, then let go of the dial. Connect again. When the
+            installation is finished, press RST once more to start the firmware.
+          </p>
+          <h3>The port is busy</h3>
+          <p>Close other programs that use it, such as a serial monitor, qFlipper or another tab with this page.</p>
+          <h3>You want to go back later</h3>
+          <p>
+            Installing replaces the firmware that is on the board. To be able to return to it, save it first with
+            <a href="https://docs.espressif.com/projects/esptool/">esptool</a>:
+          </p>
+          <pre><code>esptool read-flash 0 0x1000000 backup.bin</code></pre>
+          <p>Settings and saved signals are files on the microSD card. The installation does not touch the card.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p>
+        An unofficial port, not made or supported by the Momentum team, Flipper Devices or LilyGo.
+        <a id="source" href="https://github.com/kur00n3k0/Momentum-Firmware-ESP32">Source code of this version</a>, GPL
+        3.0. Installs with <a href="https://esphome.github.io/esp-web-tools/">ESP Web Tools</a>.
+      </p>
+    </footer>
+  </body>
+</html>

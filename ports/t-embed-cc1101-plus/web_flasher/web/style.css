@@ -1,0 +1,39 @@
+.version {
+  min-height: 1.55em;
+  font-size: 1rem;
+  color: #d8cdf7;
+}
+
+/* The dialog of ESP Web Tools stands where the introduction is, main.js puts it there */
+
+body.installing .words {
+  opacity: 0;
+}
+
+ewt-install-dialog,
+ewt-no-port-picked-dialog {
+  --roboto-font: var(--text-font);
+  --text-color: #cbbef0;
+  --danger-color: #ff8d85;
+  --md-sys-color-primary: var(--hazard);
+  --md-sys-color-on-primary: var(--tar);
+  --md-sys-color-on-surface: var(--paper);
+  --md-sys-color-on-surface-variant: #d8cdf7;
+  --md-sys-color-surface: #2c1755;
+  --md-sys-color-surface-container: #2c1755;
+  --md-sys-color-surface-container-high: #2c1755;
+  --md-sys-color-surface-container-highest: #442a78;
+  --md-sys-color-secondary-container: #442a78;
+  --md-sys-color-outline: #a797e2;
+  --md-dialog-container-shape: 0;
+  --md-dialog-headline-weight: 600;
+  --md-dialog-supporting-text-size: 1rem;
+  --md-dialog-supporting-text-line-height: 1.5rem;
+  --md-text-button-label-text-size: 1.05rem;
+  --md-text-button-label-text-weight: 600;
+  --md-list-item-label-text-size: 1.1rem;
+}
+
+ewt-install-dialog {
+  --md-sys-color-scrim: transparent;
+}

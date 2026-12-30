@@ -31,6 +31,7 @@ Phase 0 decisions. The measurements behind them are in [`bringup.md`](bringup.md
 | 24 | NFC emulation | Only what the chip can really do, the rest is hidden in the menus | See below |
 | 25 | Encrypted keys | Protocols that need the key store of the Flipper, and U2F, are left out | The keys are in the Flipper's secure enclave |
 | 26 | LED ring | Off or one steady color from the settings, no status LED. Red, green, blue and blinking of `furi_hal_light` do nothing | Wanted by the user. Eight blinking LEDs are too much |
+| 27 | Web flasher | ESP Web Tools, served with the firmware from GitHub Pages | Downloads of GitHub releases can not be read by a web page, they come without CORS headers. ESP Web Tools and its version are pinned, nothing is loaded from other servers |
 
 ## 3: single core
 

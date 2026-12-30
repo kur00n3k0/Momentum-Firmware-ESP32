@@ -1,15 +1,14 @@
 import { ConversionError, Firmware, convertApplication, readApplication } from "./converter.js";
 import data from "./data.js";
-import { Screen } from "./screen.js";
+import { drawLines, Scene } from "../shared/scene.js";
+import { Screen } from "../shared/screen.js";
 import { createZip } from "./zip.js";
 
-const LIGHTS = 8;
 const DOWNLOAD_NAME = "t-embed-apps.zip";
 
 const $ = (id) => document.getElementById(id);
 const firmware = new Firmware(data);
-const board = $("board");
-const screen = new Screen($("display"));
+const scene = new Scene();
 
 /** @type {{path: string, bytes: Uint8Array}[]} */
 let converted = [];
@@ -31,38 +30,47 @@ function sizeText(bytes) {
 
 // The board
 
-function light(part) {
-  const lit = Math.round(part * LIGHTS);
-  [...$("ring").children].forEach((circle, i) => circle.classList.toggle("on", i < lit));
-}
+const isTouch = matchMedia("(hover: none)").matches;
 
 function showIdle() {
-  board.dataset.state = "idle";
-  light(1);
-  screen.clear();
-  screen.frame(38, 6, 52, 27);
-  screen.centered(16, ".fap");
-  const isTouch = matchMedia("(hover: none)").matches;
-  screen.centered(42, isTouch ? "Tap to choose" : "Drop files here");
-  screen.centered(53, isTouch ? "files" : "or press the dial");
+  scene.show({
+    light: "cyan",
+    sign: "待機",
+    draw(screen) {
+      screen.frame(38, 6, 52, 27);
+      screen.centered(16, ".fap");
+      screen.centered(42, isTouch ? "Tap to choose" : "Drop files here");
+      screen.centered(53, isTouch ? "files" : "or press the dial");
+    },
+  });
 }
 
 function showWorking(file, application, done, total) {
-  board.dataset.state = "working";
-  light(done / total);
-  screen.clear();
-  screen.icon(49, 4, application?.icon, 3);
-  screen.centered(39, application?.name || file.name);
-  screen.bar(4, 52, 120, 9, done / total);
+  scene.show({
+    light: "pink",
+    sign: "変換",
+    progress: done / total,
+    spoken: "Converting",
+    draw(screen) {
+      screen.icon(49, 4, application?.icon, 3);
+      screen.centered(39, application?.name || file.name);
+      screen.bar(4, 52, 120, 9, done / total);
+    },
+  });
 }
 
 function showResult() {
-  board.dataset.state = !refused ? "done" : converted.length ? "mixed" : "refused";
-  light(1);
-  screen.clear();
-  screen.centered(12, `${converted.length} converted`);
-  screen.centered(28, `${refused} not possible`);
-  screen.centered(50, matchMedia("(hover: none)").matches ? "Tap for more" : "Drop more files");
+  const [light, sign] = !refused ? ["green", "完了"] : converted.length ? ["yellow", "一部"] : ["red", "不可"];
+  scene.show({
+    light,
+    sign,
+    spoken: `${converted.length} converted, ${refused} can not be converted.`,
+    draw(screen) {
+      screen.centered(12, `${converted.length} converted`);
+      screen.centered(28, `${refused} not possible`);
+      screen.centered(50, isTouch ? "Tap for more" : "Drop more files");
+    },
+  });
 }
 
 // The list
@@ -95,7 +103,7 @@ function details(problems) {
 }
 
 function addConverted(file, result) {
-  const button = element("button", { type: "button", textContent: "Download" });
+  const button = element("button", { type: "button", className: "button small", textContent: "Download" });
   const name = file.path.split("/").at(-1);
   button.setAttribute("aria-label", `Download ${name}`);
   button.addEventListener("click", () => save(new Blob([result.bytes]), name));
@@ -165,7 +173,7 @@ async function work() {
   working = false;
   updateHeadings();
   showResult();
-  $("status").textContent = `${converted.length} converted, ${refused} can not be converted.`;
+  $("results").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 
 /** @param {{file: File, path: string}[]} files */
@@ -173,10 +181,7 @@ function add(files) {
   const known = files.filter(({ path }) => /\.fa[pl]$/i.test(path));
   if (!known.length) {
     const text = files.length ? "No .fap files in there" : "Nothing in there";
-    screen.clear();
-    screen.centered(28, text);
-    board.dataset.state = "refused";
-    $("status").textContent = text;
+    scene.show({ light: "red", sign: "不可", spoken: text, draw: (screen) => drawLines(screen, [text]) });
     return;
   }
   queue.push(...known.sort((a, b) => a.path.localeCompare(b.path)));
@@ -219,7 +224,7 @@ async function addFromDrop(transfer) {
 
 $("choose-files").addEventListener("click", () => $("files").click());
 $("choose-folder").addEventListener("click", () => $("folder").click());
-board.addEventListener("click", () => $("files").click());
+scene.board.addEventListener("click", () => $("files").click());
 for (const id of ["files", "folder"]) $(id).addEventListener("change", (event) => addFromInput(event.target));
 
 $("download-all").addEventListener("click", () => {
@@ -238,23 +243,15 @@ $("clear").addEventListener("click", () => {
 
 // The whole page takes files, not only the board
 let depth = 0;
-addEventListener("dragenter", () => board.classList.toggle("over", ++depth > 0));
-addEventListener("dragleave", () => board.classList.toggle("over", --depth > 0));
+addEventListener("dragenter", () => document.body.classList.toggle("over", ++depth > 0));
+addEventListener("dragleave", () => document.body.classList.toggle("over", --depth > 0));
 addEventListener("dragover", (event) => event.preventDefault());
 addEventListener("drop", (event) => {
   event.preventDefault();
   depth = 0;
-  board.classList.remove("over");
+  document.body.classList.remove("over");
   addFromDrop(event.dataTransfer);
 });
 
-for (let i = 0; i < LIGHTS; i++) {
-  const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-  const angle = ((i - 2) / LIGHTS) * 2 * Math.PI;
-  circle.setAttribute("cx", (42 * Math.cos(angle)).toFixed(2));
-  circle.setAttribute("cy", (42 * Math.sin(angle)).toFixed(2));
-  circle.setAttribute("r", "4.5");
-  $("ring").append(circle);
-}
 $("api").textContent = data.api.join(".");
 showIdle();
