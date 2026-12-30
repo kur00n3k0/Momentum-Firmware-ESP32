@@ -139,16 +139,23 @@ tools/faps.py esp32_wifi_marauder
 tools/sd_sync.py /dev/ttyACM0 build/faps/sdcard /ext
 ```
 
-Open it from the apps menu (GPIO/ESP). This pass covers the core features: scan APs, discover
-stations while sniffing, list and select targets, build an SSID list, deauthenticate, beacon spam
-(SSID list, random or the built-in Rickroll), probe-request flood, raw and PMKID packet capture
-saved as pcap, set the channel and stop. BLE spam, airtag, GPS wardriving and the evil portal are
-not implemented and answer with a notice.
+Open it from the apps menu (GPIO/ESP). This covers the core features: scan APs, discover
+stations while sniffing, list and select targets, build an SSID list, deauthenticate (broadcast,
+one channel, or manual source/destination), beacon spam (SSID list, random, the scanned APs or
+the built-in Rickroll), probe-request flood, raw and PMKID packet capture saved as pcap, set the
+channel and stop. The other menu entries (BLE spam, airtag, GPS wardriving, the evil portal, ping
+and port scans, joining a network) answer with a notice that says why.
+
+Only the Marauder app drives the radio. Other apps that ask for a serial port get a channel that
+is not connected to anything, so opening Evil Portal or the CO2 logger no longer brings up Wi-Fi
+behind your back.
 
 Wi-Fi and Bluetooth do not run together (no coexistence, single core): the radio starts when the
-app opens and stops when it closes, and the app refuses to start Wi-Fi while Bluetooth is on. Only
-use it on networks you are allowed to test. **It builds but has not been tried on the board yet**,
-see [`docs/bringup.md`](docs/bringup.md).
+app opens and stops when it closes, and each refuses to start while the other runs. Only
+use it on networks you are allowed to test. On the board the app opens, the radio comes up and
+an AP scan finds networks (40 seen); the attacks and the capture are untried. The logic without
+the radio is covered by a host test, `tools/test_marauder_protocol.py`; the board results,
+including the memory limits it showed, are in [`docs/bringup.md`](docs/bringup.md).
 
 ## Sub-GHz region
 

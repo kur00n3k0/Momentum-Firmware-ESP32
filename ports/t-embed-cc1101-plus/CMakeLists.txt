@@ -57,7 +57,13 @@ if(CONFIG_TEMBED_APP_FIRMWARE)
 
     # wifi_marauder_native.c overrides ieee80211_raw_frame_sanity_check from libnet80211.a so
     # that raw deauthentication frames are accepted (docs/decisions.md 28). The library's copy
-    # shares an object file with the 802.11 transmit path that esp_wifi needs, so the two
-    # definitions must coexist; the port's own copy is first in link order and wins.
+    # is a strong symbol in the same object file as the 802.11 transmit path that esp_wifi
+    # needs, which cannot be dropped with --gc-sections (tried), so the two definitions have to
+    # coexist. --wrap does not help either: the call inside esp_wifi_80211_tx is intra-object
+    # and never becomes an undefined reference (tried). Same workaround as esp32_marauder.
+    # Keeping our copy first in link order makes the linker pick it for every call site.
+    # The cost: this flag would also hide an unrelated duplicate. The one duplicate it is meant
+    # to permit is listed by `grep multiple_definition` over the link map below, so keep that
+    # output in mind when adding libraries.
     target_link_options(${CMAKE_PROJECT_NAME}.elf PRIVATE "-Wl,--allow-multiple-definition")
 endif()

@@ -59,6 +59,9 @@ void wifi_marauder_native_feed(const uint8_t* data, size_t len);
 /** @return true while the backend is running. */
 bool wifi_marauder_native_is_running(void);
 
+/** @return true while the backend that owns the virtual serial channel is up. */
+bool furi_hal_serial_backend_active(void);
+
 #ifdef __cplusplus
 }
 #endif

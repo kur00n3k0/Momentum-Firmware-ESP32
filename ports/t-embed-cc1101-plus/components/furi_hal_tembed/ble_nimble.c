@@ -8,6 +8,7 @@
  * one by one, change values at any time, and expect them to survive a restart.
  */
 #include "ble_nimble.h"
+#include "wifi_marauder_native.h"
 
 #include <furi.h>
 
@@ -870,6 +871,12 @@ static bool run_in_thread(FuriThreadCallback callback) {
 
 bool ble_nimble_start(void) {
     ble_nimble_init();
+    /* The radio is shared: while the Wi-Fi Marauder backend runs, Bluetooth has to wait.
+     * Coexistence is off (decision 3), so both at once is not an option. */
+    if(furi_hal_serial_backend_active()) {
+        FURI_LOG_W(TAG, "Wi-Fi backend is active, refusing to start BLE");
+        return false;
+    }
     /* Not forever: ble_nimble_stop() waits for the thread of the stack, which could be waiting
      * for the caller of this function */
     if(furi_mutex_acquire(ble.start_mutex, LOCK_TIMEOUT_MS) != FuriStatusOk) return false;

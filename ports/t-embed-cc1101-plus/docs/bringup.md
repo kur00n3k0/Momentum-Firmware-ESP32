@@ -194,31 +194,70 @@ The first run of `test_subghz` keyed the transmitter at 433.92 MHz for less than
 ## Wi-Fi Marauder
 
 The board's own ESP32-S3 radio drives the unchanged `esp32_wifi_marauder` app through a native
-backend and a virtual serial channel, see [`decisions.md`](decisions.md) 28. **Nothing here has
-run on the board yet; this is what builds and what has to be checked.**
+backend and a virtual serial channel, see [`decisions.md`](decisions.md) 28.
 
 | Check | Status |
 | --- | --- |
-| `board` firmware links with `esp_wifi`, `esp_event`, `esp_netif` | Pass, 61 % of the app partition free |
-| `tools/faps.py esp32_wifi_marauder` builds the app (was "not in this firmware: furi_hal_serial_*" before) | Pass, 49 KB |
-| Deauth override `ieee80211_raw_frame_sanity_check` resolves with `-Wl,--allow-multiple-definition`, port copy first | Pass at link |
-| App opens, backend starts `esp_wifi`, internal RAM while on | **Open** |
-| AP scan fills the list, `list -a`, `select -a` | **Open** |
-| Deauth against an own AP, a client drops | **Open**, needs the user and a target, ask first |
-| Beacon spam (Rickroll, random, SSID list) seen by a phone | **Open**, ask first |
-| Probe flood | **Open**, ask first |
-| Raw sniff: a valid pcap on the SD card, opens in Wireshark | **Open** |
-| PMKID/EAPOL sniff: a handshake captured | **Open** |
-| Station discovery (`list -c` after a raw sniff) | **Open** |
-| Wi-Fi refused while Bluetooth is on, and the other way round | **Open** |
-| Capture throughput: does the per-byte serial path keep up, or drop under load | **Open**, the likely weak point |
+| Firmware builds and flashes | Pass |
+| `tools/faps.py` builds the app | Pass, 49 KB |
+| Host regression test of parsing, frames, pcap, serial queue and ownership | Pass, 183 checks |
+| QEMU smoke test, 45 s | Pass, 0 failed, heap delta 0 |
+| App opens, dialog, menu | Pass on the board |
+| Backend starts `esp_wifi`, worker thread runs | Pass: `wifi_init 0`, `wifi_start 0` |
+| AP scan through the app | **Pass: 40 APs found** (`scanall` → `esp_wifi_scan_start`) |
+| Station discovery, lists, selection | Not tried |
+| Selection by SSID filter (`select -a -f "RIKKU_2G"`) | **Pass: 36 APs scanned, 1 matched** |
+| Deauth against an own AP (`RIKKU_2G`, channel 1), script with scan → select → deauth 15 s | **Pass: no transmit errors, first run failed every frame with ESP_ERR_NO_MEM** |
+| Beacon spam, probe flood | Not tried |
+| Did a client actually drop | **Not verified**: no station list was taken before the attack, so a disconnect went unseen |
+| Raw / PMKID sniff to a pcap that opens in Wireshark | Not tried |
+| Wi-Fi refused while Bluetooth is on | Not tried (`ble=0` seen in the gate) |
+| Opening Evil Portal does not start Wi-Fi | Not tried |
+
+### What the board showed that the emulator cannot
+
+Three failures only appear with the real radio, all fixed:
+
+- **`esp_wifi_init` needs internal RAM.** Every thread stack also comes from internal RAM
+  (twice the requested size, `FURI_CONFIG_THREAD_STACK_MALLOC`). With the driver defaults the
+  app died with "out of memory" while `esp_wifi_init` ran or right after, and later a plain CLI
+  command (`screen`, `top`) needed a 9 KB stack and crashed the device with the radio up.
+  Fixed by fewer RX/management buffers (`CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=6`,
+  `DYNAMIC_RX_BUFFER_NUM=16`, `MGMT_SBUF_NUM=16`) and a lower
+  `SPIRAM_MALLOC_RESERVE_INTERNAL`. `CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y` is the opposite
+  of what helps here: with it `esp_wifi_init` returns ESP_ERR_NO_MEM (257) on this board.
+- **Only the apps that expect an external board keep the channel dead.** The loader names the
+  app's thread after the FAP *file* when the app is opened by path, so an allow-list of the
+  Marauder appid refused the real thing. The rule is now a deny-list of the apps that talk to
+  an external ESP (`evil_portal`, `co2_logger`, the bridges…), everything else may start the
+  radio. `marauder_serial_is_owner()` in `wifi_marauder_protocol.c`, covered by the host test.
+- **The Wi-Fi driver ran out of TX buffers.** With the RX buffers reduced but the dynamic TX
+  pool left at its default, `esp_wifi_80211_tx` answered `ESP_ERR_NO_MEM` for every
+  deauthentication frame of a 15 s attack: 58 KB of error lines in the log, 1440 of them.
+  `CONFIG_ESP_WIFI_DYNAMIC_TX_BUFFER_NUM=6` fixed it, the same run then logged nothing.
+- **The CLI could not afford its own commands.** A CLI command asks for 1 KB, the port turns
+  that into 2 KB + 1 KB and takes it from internal RAM, and `top`/`screen` needed a 9 KB
+  thread stack, which failed while the Wi-Fi driver held internal RAM and crashed the device.
+  `cli_shell.c` caps what a command asks for at the port level (1536, which is the 4096 the
+  same command gets on the Flipper). Every bring-up measurement here was taken while that was
+  broken, so a `screen` during an attack could kill the device.
+- **The app's own OTG ramp stalled it.** `furi_hal_power_enable_otg()` never reports back
+  enabled on this charger, and the app waits in a loop with the GUI mutex held before it opens
+  its view. The Flipper needs that 5 V for the second ESP, this board does not, so
+  `tools/fap_compat.h` neutralizes the three OTG calls for every FAP.
+
+The console log is muted while the CLI holds the USB port (`furi_port_log_set_console`), so
+`FURI_LOG_*` from the backend is invisible during bring-up; the diagnostics above were read
+through a file on the card and removed afterwards.
+
+### To check on the board
 
 ### To check on the board
 
 - Ask the user to connect and unlock the board (it has a PIN), then flash `board` and sync the
   FAP from `build/faps/sdcard`.
 - Before any transmission (deauth, beacon, probe) ask the user and use their own AP as the target.
-- If sniffing drops packets or the Wi-Fi task resets, move the pcap delivery off the promiscuous
-  callback into a buffer drained by the worker, instead of byte by byte inline.
+- If sniffing still drops packets, raise `RX_RING_SIZE` in `furi_hal_serial.c` or lower the
+  capture batch cost in the Wi-Fi receive callback.
 - If `esp_wifi` fails to start for lack of internal RAM, lower `CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM`
   and `CONFIG_ESP_WIFI_DYNAMIC_RX_BUFFER_NUM` in `sdkconfig.defaults`.

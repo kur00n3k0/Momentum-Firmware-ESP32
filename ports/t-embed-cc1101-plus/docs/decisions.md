@@ -134,29 +134,61 @@ firmware that speaks the same text protocol on `esp_wifi`. The app is unchanged 
 - There is no free external UART (pins 43/44 are the nRF24, decision 7), so a "serial channel"
   is virtual. `furi_hal_serial.c` implements the whole `furi_hal_serial` API: acquiring a
   channel and starting its receive callback brings up the backend, the app's transmit becomes a
-  command, and the backend's answers reach the receive callback one byte at a time, like a UART
-  receive interrupt. The rest of the API (framing, direction, DMA) are safe no-ops. This also
-  defines the `furi_hal_serial_*` symbols that were only stubbed before, so other apps that need
-  a serial port now link too (they drive the same backend or nothing).
+  command, and the backend's answers reach the receive callback like a UART receive interrupt.
+  The rest of the API (framing, direction, DMA) are safe no-ops.
+- **Only apps that expect an external board keep the channel dead.** At
+  `furi_hal_serial_async_rx_start`, a deny-list of the apps that talk to an external ESP over
+  this port (Evil Portal, the CO2 logger, the serial bridges, the flasher) gets a channel that
+  is not connected to anything: transmit goes nowhere and no radio starts. Everything else may
+  bring up the Marauder backend. The rule is a deny-list because the loader names an app's
+  thread after the FAP *file* when it is opened by path and after the manifest appid
+  otherwise; an allow-list refused the Marauder app itself on the board.
+- The receive callback contract is the one of an interrupt, not one byte per event: a Data
+  event is raised once per batch from the backend, and inside it
+  `furi_hal_serial_async_rx_available()` is true for every queued byte. The queue holds 4 KB.
+  Both callback styles therefore work, the app's own byte-at-a-time parser and the
+  `while(available()) read()` loops of the other apps. Delivering one callback per byte from
+  the Wi-Fi task could not keep up with capture traffic.
+- The radio needs internal RAM, and so does every thread stack (twice the requested size).
+  With the driver defaults `esp_wifi_init` left too little for the backend's threads and for
+  the 9 KB stack the CLI allocates per command, and the device crashed with "out of memory"
+  (see bringup.md). Fewer RX and management buffers fix it; `SPIRAM_TRY_ALLOCATE_WIFI_LWIP`
+  makes `esp_wifi_init` fail with ESP_ERR_NO_MEM on this board, so it stays off.
 - Wi-Fi and Bluetooth do not run at the same time (coex stays off, decision 3, so the second
   core is not needed). The radio is on only while the app is open: the backend starts on
-  `furi_hal_serial_async_rx_start` and stops on release, mirroring how BLE starts with the first
-  advertisement. Starting is refused while `ble_nimble_is_running()`, and the channel then tells
-  the app to turn Bluetooth off.
-- Scope of this pass (the user chose "core attacks"): AP scan, station discovery while sniffing,
-  AP/SSID/station lists and selection, deauthentication, beacon spam (the SSID list, random, and
-  the built-in Rickroll set), probe-request flood, raw and PMKID packet capture streamed as a
-  pcap, channel set and stop. BLE spam, airtag, GPS wardriving and the evil portal are answered
-  with a notice, not implemented.
+  `furi_hal_serial_async_rx_start` and stops on release. Each side refuses the other:
+  `wifi_marauder_native_start` returns false while `ble_nimble_is_running()`, and
+  `ble_nimble_start` returns false while `furi_hal_serial_backend_active()`.
+- Scope: AP scan, station discovery while sniffing, AP/SSID/station lists and selection,
+  deauthentication (broadcast, targeted with a channel, manual source/destination),
+  beacon spam (the SSID list, random strings, the scanned APs and the built-in Rickroll set),
+  probe-request flood, raw and PMKID packet capture streamed as a pcap, channel set and stop.
+  The commands the app offers for the rest (BLE spam, airtag, GPS, evil portal, ping/ARP/port
+  scan, joining a network, MAC spoofing, the remaining sniffers) answer with a one-line notice
+  naming the reason instead of "Unknown command".
+- `reboot` restarts the Wi-Fi stack, not the device: on the Flipper that command restarts the
+  separate ESP, here it used to reboot the whole Flipper-like firmware under the running app.
 - Deauthentication frames are rejected by the stock driver's `ieee80211_raw_frame_sanity_check`.
-  `wifi_marauder_native.c` overrides it to return 0, the same workaround esp32_marauder uses. The
-  library's copy shares an object file with the 802.11 transmit path, so the two definitions have
-  to coexist: the firmware link gets `-Wl,--allow-multiple-definition` and the port's copy, first
-  in link order, wins. Beacon and probe frames are allowed by the driver and need no override.
-- The pcap byte stream is wrapped in the `[BUF/BEGIN]`/`[BUF/CLOSE]` markers the app toggles on,
-  and carries a libpcap global header plus records with link type 105 (IEEE 802.11). Capture is
-  delivered from the Wi-Fi receive callback, byte by byte, as the app's wire protocol expects; a
-  real UART would drop bytes under a heavy capture too, so the app's own buffering limits apply.
+  `wifi_marauder_native.c` overrides it to return 0, the same workaround esp32_marauder uses.
+  The library's copy is a strong symbol in the same object file as the 802.11 transmit path
+  that esp_wifi needs, and `--gc-sections` cannot drop it (tried); `--wrap` does not help
+  either, because the call inside `esp_wifi_80211_tx` is intra-object and never becomes an
+  undefined reference (tried). So the firmware link gets `-Wl,--allow-multiple-definition` and
+  the port's copy, first in link order, wins. The link reports no other duplicate symbol.
+- The Flipper app powers the second ESP over the charger's 5 V boost (OTG) before it opens its
+  view and waits for the charger to report it enabled, which this power driver never does.
+  `tools/fap_compat.h` neutralizes `furi_hal_power_enable_otg/disable_otg/is_otg_enabled` for
+  every FAP: the board has no such connector and the radio is its own chip.
+- The pcap byte stream is wrapped in the `[BUF/BEGIN]`/`[BUF/CLOSE]` markers the app toggles
+  on, and carries a libpcap global header plus records with link type 105 (IEEE 802.11).
+  `rx_ctrl.sig_len` counts the 4 byte FCS and the record must not, so the payload length is
+  `sig_len - 4`; frames whose `rx_state` reports a checksum error are dropped. Without that,
+  Wireshark reports every captured frame as malformed.
+- Command parsing, the frame builders and the pcap record format live in
+  `wifi_marauder_protocol.c`, which includes no ESP-IDF header and is regression-tested on the
+  host (`tools/test_marauder_protocol.py`, 175 checks). That is where the app's command
+  grammar is pinned: `-a`/`-l`/`-r` for beacon sources, `-c`/`-s`/`-d` for targeted deauth,
+  `-a`/`-s`/`-c` for list and select, `ssid -a -g/-n` and `ssid -r <index>`.
 
 ## Known deviations from the Flipper
 

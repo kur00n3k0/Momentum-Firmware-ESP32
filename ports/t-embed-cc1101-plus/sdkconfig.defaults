@@ -14,7 +14,28 @@ CONFIG_SPIRAM_MODE_OCT=y
 CONFIG_SPIRAM_SPEED_80M=y
 CONFIG_SPIRAM_USE_MALLOC=y
 CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=4096
-CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=65536
+# The Wi-Fi driver takes most of the internal heap while the Wi-Fi Marauder runs (static RX
+# buffers, control structures), and every thread stack comes from the same pool (twice the
+# requested size). 64 KB reserved was not enough for a FAP that uses Wi-Fi, it failed with
+# "out of memory" as soon as the app opened. Drivers that need DMA memory get it through
+# heap_caps anyway; this only lowers the threshold above which plain malloc goes to PSRAM.
+CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=16384
+
+# The Wi-Fi driver's buffers come from internal RAM, which is also where every thread stack
+# comes from (twice the requested size). The defaults (ten 1.6 KB RX buffers, 32 management
+# buffers) left so little that the Marauder backend's own threads and the CLI's 9 KB command
+# stack no longer fitted, and the device died with "out of memory" (docs/bringup.md).
+# Six buffers still cover scanning and promiscuous capture: RX_BA_WIN is 6, so this matches
+# what the driver keeps for reordering, and the dynamic TX path is unchanged.
+# SPIRAM_TRY_ALLOCATE_WIFI_LWIP is left off on purpose: with it esp_wifi_init returns
+# ESP_ERR_NO_MEM (257) on this board.
+CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=6
+CONFIG_ESP_WIFI_DYNAMIC_RX_BUFFER_NUM=16
+CONFIG_ESP_WIFI_MGMT_SBUF_NUM=16
+# Dynamic TX buffers are allocated per transmitted frame from the internal heap, and the
+# promiscuous transmit path needs them at a steady rate. On the board every deauth frame of a
+# 15 s attack failed with ESP_ERR_NO_MEM before this was set; the radio still had RX buffers.
+CONFIG_ESP_WIFI_DYNAMIC_TX_BUFFER_NUM=6
 
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
 

@@ -24,6 +24,7 @@ if(CONFIG_TEMBED_APP_FIRMWARE)
         "furi_hal_spi.c"
         "furi_hal_stubs.c"
         "wifi_marauder_native.c"
+        "wifi_marauder_protocol.c"
         "furi_hal_subghz.c"
         "furi_hal_usb.c"
         "furi_hal_version.c"
