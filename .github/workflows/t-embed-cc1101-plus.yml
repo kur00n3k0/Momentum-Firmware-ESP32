@@ -67,6 +67,7 @@ jobs:
         run: |
           . "$IDF_PATH/export.sh"
           ninja -C build/board resources
+          tools/faps.py --output build/board/faps
 
       - name: Run in QEMU
         if: matrix.run
@@ -88,6 +89,7 @@ jobs:
             ports/t-embed-cc1101-plus/build/${{ matrix.variant }}/bootloader/bootloader.bin
             ports/t-embed-cc1101-plus/build/${{ matrix.variant }}/partition_table/partition-table.bin
             ports/t-embed-cc1101-plus/build/${{ matrix.variant }}/resources
+            ports/t-embed-cc1101-plus/build/${{ matrix.variant }}/faps/sdcard
 
   converter:
     uses: ./.github/workflows/t-embed-app-converter.yml
@@ -111,7 +113,7 @@ jobs:
       - name: Assemble
         run: |
           npm ci --ignore-scripts
-          ./build.py ../build/site --firmware ../build/board
+          ./build.py ../build/site --firmware ../build/board --apps ../build/board/faps/sdcard
 
       - uses: actions/upload-pages-artifact@v3
         with:

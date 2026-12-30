@@ -56,6 +56,7 @@ USER_DIRECTORY = ROOT / "applications_user"
 BROKEN_APPS = {
     "bomberduck": "exits with its mutex locked, which blocks the GUI",
     "caesar_cipher": "frees its mutex twice",
+    "chief_cooker": "frees its main menu twice when it closes",
     "nfc_apdu_runner": "creates a stream buffer with a trigger level above its size",
     "voltcalc_app": "frees pointers that it did not allocate",
 }

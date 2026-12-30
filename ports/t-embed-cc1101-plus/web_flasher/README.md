@@ -9,9 +9,10 @@ A web page that installs the firmware on the T-Embed CC1101 Plus over USB, made 
 ```sh
 tools/build.sh board                                    # in the folder of the port, see its README
 ninja -C build/board resources
+tools/faps.py
 cd web_flasher
 npm ci --ignore-scripts
-./build.py ../build/site --firmware ../build/board
+./build.py ../build/site --firmware ../build/board --apps ../build/faps/sdcard
 python3 -m http.server -d ../build/site                 # http://localhost:8000
 ```
 
@@ -22,6 +23,7 @@ Browsers allow USB on `https://` and on `localhost` only.
 `build.py` creates the whole web site: the flasher at the top, the [app converter](../app_converter/README.md) in
 `apps/`. It takes the files and their offsets from the `flash_args` of the build, checks that they are for the
 ESP32-S3 and belong to this port, and writes the manifest for ESP Web Tools and the archive for the microSD card.
+The archive has the animations and databases, and the external apps that `tools/faps.py` could build for this firmware.
 The version comes from the firmware file.
 
 The workflow `t-embed-cc1101-plus.yml` publishes it after each push to the main branch, once all builds and tests have

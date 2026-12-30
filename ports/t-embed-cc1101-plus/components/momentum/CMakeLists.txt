@@ -307,6 +307,8 @@ add_custom_command(
     COMMAND ${python} "${SCRIPTS}/assets.py" packs
         "${ASSETS}/packs" "${RESOURCES}/asset_packs"
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${APP_RESOURCES} "${RESOURCES}"
+    # Last, it lists the files above. Without it the desktop says "No databases found on SD card"
+    COMMAND ${python} "${SCRIPTS}/assets.py" manifest "${RESOURCES}"
     COMMAND ${CMAKE_COMMAND} -E touch "${CMAKE_BINARY_DIR}/resources.stamp"
     DEPENDS ${RESOURCE_FILES} "${SCRIPTS}/assets.py"
     VERBATIM)

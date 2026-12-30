@@ -16,7 +16,7 @@ See [`docs/decisions.md`](docs/decisions.md) and [`docs/bringup.md`](docs/bringu
 ## Install without building
 
 The [web flasher](https://kur00n3k0.github.io/Momentum-Firmware-ESP32/) writes the firmware of the main branch
-to the board over USB, from Chrome, Edge or Firefox. It has the files for the microSD card as well. How it is made:
+to the board over USB, from Chrome, Edge or Firefox. It has the files for the microSD card as well, with the apps. How it is made:
 [`web_flasher/README.md`](web_flasher/README.md).
 
 ## Setup
@@ -109,8 +109,8 @@ tools/faps.py tetris ../my_app             # or some, by appid or folder
 tools/sd_sync.py /dev/ttyACM0 build/faps/sdcard /ext
 ```
 
-143 of the 267 apps in `applications/external`, `system` and `examples` are built, among them the JavaScript
-runner and the Bluetooth remote. Four are left out because of bugs of their own that crash this port. The
+142 of the 267 apps in `applications/external`, `system` and `examples` are built, among them the JavaScript
+runner and the Bluetooth remote. Five are left out because of bugs of their own that crash this port. The
 others need something that this board does not have: free GPIO pins, a UART, 125 kHz RFID, iButton, the
 ST25R3916, the key store or registers of the STM32. `tools/faps.py` lists them with the reason.
 

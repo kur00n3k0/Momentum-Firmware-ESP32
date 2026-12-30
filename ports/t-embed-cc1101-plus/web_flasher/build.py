@@ -3,7 +3,8 @@
 
     npm ci --ignore-scripts                     # once, fetches ESP Web Tools
     ninja -C ../build/board resources           # the files for the microSD card
-    ./build.py ../build/site --firmware ../build/board
+    ../tools/faps.py                            # and the external apps
+    ./build.py ../build/site --firmware ../build/board --apps ../build/faps/sdcard
     python3 -m http.server -d ../build/site     # http://localhost:8000
 
 The firmware is a build of the variant "board", or the artifact of it from GitHub Actions. Without one the web flasher
@@ -63,17 +64,23 @@ def read_description(path: Path) -> dict:
     return {"version": text(version), "built": built.date().isoformat()}
 
 
-def write_zip(folder: Path, target: Path) -> None:
+def write_zip(folders: list[Path], target: Path) -> None:
+    """One archive with the contents of all folders"""
+    files = {}
+    for folder in folders:
+        for path in folder.rglob("*"):
+            name = path.relative_to(folder).as_posix()
+            if path.is_file() and files.setdefault(name, path) != path:
+                sys.exit(f"{name} is in {files[name]} and in {path}")
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
-        for path in sorted(folder.rglob("*")):
-            if path.is_file():
-                # A fixed time, so that the same files give the same archive
-                info = zipfile.ZipInfo(path.relative_to(folder).as_posix(), (2026, 1, 1, 0, 0, 0))
-                info.compress_type = zipfile.ZIP_DEFLATED
-                archive.writestr(info, path.read_bytes())
+        for name, path in sorted(files.items()):
+            # A fixed time, so that the same files give the same archive
+            info = zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            archive.writestr(info, path.read_bytes())
 
 
-def write_firmware(build: Path, target: Path) -> str:
+def write_firmware(build: Path, apps: Path, target: Path) -> str:
     parts = read_parts(build)
     by_name = {path.name: path for _, path in parts}
     check_image(by_name["bootloader.bin"])
@@ -106,7 +113,12 @@ def write_firmware(build: Path, target: Path) -> str:
     resources = build / "resources"
     if not resources.is_dir():
         sys.exit(f"{resources} is missing, build the target 'resources' first")
-    write_zip(resources, target / folder / SD_CARD_ZIP)
+    # The desktop looks for this file, and says that there are no databases without it
+    if not (resources / "Manifest").is_file():
+        sys.exit(f"{resources / 'Manifest'} is missing, build the target 'resources' again")
+    if not any(apps.glob("apps/**/*.fap")):
+        sys.exit(f"{apps} has no apps, run tools/faps.py first")
+    write_zip([resources, apps], target / folder / SD_CARD_ZIP)
 
     commit = re.search(r"(?:^|-g)([0-9a-f]{7,40})(?:-dirty)?$", version)
     info = {
@@ -124,8 +136,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("site", type=Path, help="folder to create, an earlier site gets replaced")
     parser.add_argument("--firmware", type=Path, metavar="BUILD", help="build folder of the firmware")
+    parser.add_argument(
+        "--apps", type=Path, metavar="FOLDER", help="external apps built for it, by tools/faps.py"
+    )
     args = parser.parse_args()
 
+    if args.firmware and not args.apps:
+        sys.exit("--firmware needs --apps, the external apps for the microSD card")
     if args.firmware and not ESP_WEB_TOOLS.is_dir():
         sys.exit("ESP Web Tools is missing, run 'npm ci --ignore-scripts' in web_flasher")
     if args.site.exists():
@@ -140,7 +157,7 @@ def main() -> None:
         return
     shutil.copytree(ESP_WEB_TOOLS / "dist" / "web", args.site / "esp-web-tools")
     shutil.copyfile(ESP_WEB_TOOLS / "LICENSE", args.site / "esp-web-tools" / "LICENSE")
-    version = write_firmware(args.firmware, args.site / "firmware")
+    version = write_firmware(args.firmware, args.apps, args.site / "firmware")
     print(f"{args.site}: firmware {version}")
 
 
