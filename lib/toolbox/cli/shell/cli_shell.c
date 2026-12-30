@@ -276,9 +276,19 @@ void cli_shell_execute_command(CliShell* cli_shell, FuriString* command) {
                 .pipe = cli_shell->pipe,
                 .args = args,
             };
+#ifdef FURI_PORT_TEMBED
+            /* The port turns a request into twice its size plus 1 KB, always from internal RAM
+             * (thread stacks cannot live in PSRAM). A command that asks for 4 KB therefore took
+             * 9 KB, and with the Wi-Fi driver holding internal RAM that allocation failed and
+             * crashed the device. 1536 is what the same command gets on the Flipper, where the
+             * request is used as is: 2 * 1536 + 1024 = 4096. See decisions.md 6. */
+            const size_t stack_depth = MIN(command_data.stack_depth, (size_t)1536);
+#else
+            const size_t stack_depth = command_data.stack_depth;
+#endif
             FuriThread* thread = furi_thread_alloc_ex(
                 furi_string_get_cstr(command_name),
-                command_data.stack_depth,
+                stack_depth,
                 cli_command_thread,
                 &thread_data);
             furi_thread_start(thread);
