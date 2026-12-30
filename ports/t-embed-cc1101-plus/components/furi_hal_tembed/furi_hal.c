@@ -41,6 +41,7 @@ void furi_hal_init(void) {
     furi_hal_subghz_init();
     pn532_init();
     furi_hal_vibro_init();
+    furi_hal_serial_control_init();
 
     FURI_LOG_I(TAG, "Init OK");
 }

@@ -47,15 +47,7 @@ size_t furi_hal_memory_max_pool_block(void) {
     return 0;
 }
 
-/* The external serial port shares its pins with the nRF24 */
-
-void furi_hal_serial_control_init(void) {
-}
-
-void furi_hal_serial_control_set_logging_config(FuriHalSerialId serial_id, uint32_t baud_rate) {
-    UNUSED(serial_id);
-    UNUSED(baud_rate);
-}
+/* The serial channels are virtual, see furi_hal_serial.c: the pins would be the nRF24's. */
 
 /* There is no key store. An enclave without keys is a valid one, the desktop shows an
  * error otherwise. */

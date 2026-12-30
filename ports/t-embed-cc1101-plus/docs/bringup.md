@@ -190,3 +190,35 @@ The first run of `test_subghz` keyed the transmitter at 433.92 MHz for less than
 - Infrared reception crashed with Bluetooth on, there was no interrupt left.
 - Apps that look for an external Sub-GHz module without checking that there is a driver for it crashed. The
   answer is "not connected" now.
+
+## Wi-Fi Marauder
+
+The board's own ESP32-S3 radio drives the unchanged `esp32_wifi_marauder` app through a native
+backend and a virtual serial channel, see [`decisions.md`](decisions.md) 28. **Nothing here has
+run on the board yet; this is what builds and what has to be checked.**
+
+| Check | Status |
+| --- | --- |
+| `board` firmware links with `esp_wifi`, `esp_event`, `esp_netif` | Pass, 61 % of the app partition free |
+| `tools/faps.py esp32_wifi_marauder` builds the app (was "not in this firmware: furi_hal_serial_*" before) | Pass, 49 KB |
+| Deauth override `ieee80211_raw_frame_sanity_check` resolves with `-Wl,--allow-multiple-definition`, port copy first | Pass at link |
+| App opens, backend starts `esp_wifi`, internal RAM while on | **Open** |
+| AP scan fills the list, `list -a`, `select -a` | **Open** |
+| Deauth against an own AP, a client drops | **Open**, needs the user and a target, ask first |
+| Beacon spam (Rickroll, random, SSID list) seen by a phone | **Open**, ask first |
+| Probe flood | **Open**, ask first |
+| Raw sniff: a valid pcap on the SD card, opens in Wireshark | **Open** |
+| PMKID/EAPOL sniff: a handshake captured | **Open** |
+| Station discovery (`list -c` after a raw sniff) | **Open** |
+| Wi-Fi refused while Bluetooth is on, and the other way round | **Open** |
+| Capture throughput: does the per-byte serial path keep up, or drop under load | **Open**, the likely weak point |
+
+### To check on the board
+
+- Ask the user to connect and unlock the board (it has a PIN), then flash `board` and sync the
+  FAP from `build/faps/sdcard`.
+- Before any transmission (deauth, beacon, probe) ask the user and use their own AP as the target.
+- If sniffing drops packets or the Wi-Fi task resets, move the pcap delivery off the promiscuous
+  callback into a buffer drained by the worker, instead of byte by byte inline.
+- If `esp_wifi` fails to start for lack of internal RAM, lower `CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM`
+  and `CONFIG_ESP_WIFI_DYNAMIC_RX_BUFFER_NUM` in `sdkconfig.defaults`.

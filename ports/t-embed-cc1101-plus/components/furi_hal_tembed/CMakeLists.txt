@@ -19,9 +19,11 @@ if(CONFIG_TEMBED_APP_FIRMWARE)
         "furi_hal_resources.c"
         "furi_hal_rtc.c"
         "furi_hal_sd.c"
+        "furi_hal_serial.c"
         "furi_hal_speaker.c"
         "furi_hal_spi.c"
         "furi_hal_stubs.c"
+        "wifi_marauder_native.c"
         "furi_hal_subghz.c"
         "furi_hal_usb.c"
         "furi_hal_version.c"
@@ -79,10 +81,13 @@ idf_component_register(
         esp_driver_sdspi
         esp_driver_spi
         esp_driver_usb_serial_jtag
+        esp_event
         esp_hw_support
         esp_lcd
+        esp_netif
         esp_rom
         esp_timer
+        esp_wifi
         nvs_flash
         sdmmc
         usb)

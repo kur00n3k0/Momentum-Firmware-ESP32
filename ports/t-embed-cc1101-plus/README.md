@@ -11,6 +11,9 @@ are missing.
 **New:** Bluetooth and external apps. External apps run from the SD card. Bluetooth starts, advertises and
 sends beacons, but **no phone or computer has been paired with it yet**.
 
+**Newest:** native Wi-Fi Marauder on the board's own ESP32-S3 radio (see below). It builds but has **not
+been tried on the board yet**.
+
 See [`docs/decisions.md`](docs/decisions.md) and [`docs/bringup.md`](docs/bringup.md).
 
 ## Install without building
@@ -122,6 +125,30 @@ with many files unpacks them at the first start, Metroflip needs one and a half 
 Off by default, like on the Flipper: Settings -> Bluetooth. The mobile app, Bad KB over Bluetooth, the
 remote and beacons use it. The radio only starts when one of them advertises, and stops with the last one.
 There is no radio test (`bt tx_carrier` and so on).
+
+## Wi-Fi (Marauder)
+
+The board's own ESP32-S3 radio runs the `[ESP32] WiFi Marauder` app, so no second ESP32 is needed.
+A backend in the firmware speaks the esp32_marauder text protocol on `esp_wifi`, and a virtual
+serial channel connects the unchanged app to it ([`docs/decisions.md`](docs/decisions.md) 28). Build
+and copy it like any external app:
+
+```sh
+tools/build.sh board                       # the firmware now carries the Wi-Fi backend
+tools/faps.py esp32_wifi_marauder
+tools/sd_sync.py /dev/ttyACM0 build/faps/sdcard /ext
+```
+
+Open it from the apps menu (GPIO/ESP). This pass covers the core features: scan APs, discover
+stations while sniffing, list and select targets, build an SSID list, deauthenticate, beacon spam
+(SSID list, random or the built-in Rickroll), probe-request flood, raw and PMKID packet capture
+saved as pcap, set the channel and stop. BLE spam, airtag, GPS wardriving and the evil portal are
+not implemented and answer with a notice.
+
+Wi-Fi and Bluetooth do not run together (no coexistence, single core): the radio starts when the
+app opens and stops when it closes, and the app refuses to start Wi-Fi while Bluetooth is on. Only
+use it on networks you are allowed to test. **It builds but has not been tried on the board yet**,
+see [`docs/bringup.md`](docs/bringup.md).
 
 ## Sub-GHz region
 

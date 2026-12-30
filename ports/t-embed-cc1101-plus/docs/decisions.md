@@ -32,6 +32,7 @@ Phase 0 decisions. The measurements behind them are in [`bringup.md`](bringup.md
 | 25 | Encrypted keys | Protocols that need the key store of the Flipper, and U2F, are left out | The keys are in the Flipper's secure enclave |
 | 26 | LED ring | Off or one steady color from the settings, no status LED. Red, green, blue and blinking of `furi_hal_light` do nothing | Wanted by the user. Eight blinking LEDs are too much |
 | 27 | Web flasher | ESP Web Tools, served with the firmware from GitHub Pages | Downloads of GitHub releases can not be read by a web page, they come without CORS headers. ESP Web Tools and its version are pinned, nothing is loaded from other servers |
+| 28 | Wi-Fi Marauder | The board's own ESP32-S3 radio behind a native backend, reached through a virtual serial channel | See below |
 
 ## 3: single core
 
@@ -122,6 +123,40 @@ Findings:
   stack of its own in the PSRAM, a level of calls takes 400 bytes of the native one.
 
 Details are in `app_converter/README.md`.
+
+## 28: Wi-Fi Marauder
+
+The Flipper's `esp32_wifi_marauder` app talks to a second ESP32 that runs esp32_marauder over a
+UART. This board already is an ESP32-S3, so the second chip is replaced by a backend in the
+firmware that speaks the same text protocol on `esp_wifi`. The app is unchanged and built with
+`tools/faps.py` like any other.
+
+- There is no free external UART (pins 43/44 are the nRF24, decision 7), so a "serial channel"
+  is virtual. `furi_hal_serial.c` implements the whole `furi_hal_serial` API: acquiring a
+  channel and starting its receive callback brings up the backend, the app's transmit becomes a
+  command, and the backend's answers reach the receive callback one byte at a time, like a UART
+  receive interrupt. The rest of the API (framing, direction, DMA) are safe no-ops. This also
+  defines the `furi_hal_serial_*` symbols that were only stubbed before, so other apps that need
+  a serial port now link too (they drive the same backend or nothing).
+- Wi-Fi and Bluetooth do not run at the same time (coex stays off, decision 3, so the second
+  core is not needed). The radio is on only while the app is open: the backend starts on
+  `furi_hal_serial_async_rx_start` and stops on release, mirroring how BLE starts with the first
+  advertisement. Starting is refused while `ble_nimble_is_running()`, and the channel then tells
+  the app to turn Bluetooth off.
+- Scope of this pass (the user chose "core attacks"): AP scan, station discovery while sniffing,
+  AP/SSID/station lists and selection, deauthentication, beacon spam (the SSID list, random, and
+  the built-in Rickroll set), probe-request flood, raw and PMKID packet capture streamed as a
+  pcap, channel set and stop. BLE spam, airtag, GPS wardriving and the evil portal are answered
+  with a notice, not implemented.
+- Deauthentication frames are rejected by the stock driver's `ieee80211_raw_frame_sanity_check`.
+  `wifi_marauder_native.c` overrides it to return 0, the same workaround esp32_marauder uses. The
+  library's copy shares an object file with the 802.11 transmit path, so the two definitions have
+  to coexist: the firmware link gets `-Wl,--allow-multiple-definition` and the port's copy, first
+  in link order, wins. Beacon and probe frames are allowed by the driver and need no override.
+- The pcap byte stream is wrapped in the `[BUF/BEGIN]`/`[BUF/CLOSE]` markers the app toggles on,
+  and carries a libpcap global header plus records with link type 105 (IEEE 802.11). Capture is
+  delivered from the Wi-Fi receive callback, byte by byte, as the app's wire protocol expects; a
+  real UART would drop bytes under a heavy capture too, so the app's own buffering limits apply.
 
 ## Known deviations from the Flipper
 

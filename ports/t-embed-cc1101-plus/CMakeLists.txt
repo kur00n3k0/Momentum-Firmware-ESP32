@@ -54,4 +54,10 @@ if(CONFIG_TEMBED_APP_FIRMWARE)
             "${MOMENTUM_ROOT}/targets/f7/api_symbols.csv"
         VERBATIM)
     target_sources(${CMAKE_PROJECT_NAME}.elf PRIVATE "${CMAKE_BINARY_DIR}/firmware_api_table.S")
+
+    # wifi_marauder_native.c overrides ieee80211_raw_frame_sanity_check from libnet80211.a so
+    # that raw deauthentication frames are accepted (docs/decisions.md 28). The library's copy
+    # shares an object file with the 802.11 transmit path that esp_wifi needs, so the two
+    # definitions must coexist; the port's own copy is first in link order and wins.
+    target_link_options(${CMAKE_PROJECT_NAME}.elf PRIVATE "-Wl,--allow-multiple-definition")
 endif()
